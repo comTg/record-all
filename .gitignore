@@ -11,3 +11,5 @@ keystore/
 *.keystore
 *.iml
 *.hprof
+
+.DS_store
