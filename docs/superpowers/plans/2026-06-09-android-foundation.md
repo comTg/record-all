@@ -243,13 +243,19 @@ hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 
 - [ ] **Step 4: Verify module graph**
 
+Create included project directories so Gradle 9 can configure them:
+
+```bash
+mkdir -p app core/common core/model core/domain core/ui feature/records
+```
+
 Run:
 
 ```bash
 ./gradlew projects
 ```
 
-Expected: fails because included modules do not have build files yet. The failure should mention missing project directories or build files, not dependency resolution.
+Expected: command exits 0 and lists `:app`, `:core:common`, `:core:model`, `:core:domain`, `:core:ui`, and `:feature:records`.
 
 - [ ] **Step 5: Commit**
 
