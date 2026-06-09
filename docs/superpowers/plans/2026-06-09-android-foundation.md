@@ -4,9 +4,9 @@
 
 **Goal:** Build the first runnable Android foundation for Record All: Gradle wrapper, Kotlin/Compose multi-module project, core model/domain tests, design-system tokens, and a records-first mock home screen.
 
-**Architecture:** This phase creates the project shell and the first vertical UI slice without connecting Room yet. Pure Kotlin modules hold model and domain logic; Android UI modules render the confirmed Calm Precision design; the app module owns root navigation and Hilt entry points.
+**Architecture:** This phase creates the project shell and the first vertical UI slice without connecting Room yet. Pure Kotlin modules hold model and domain logic; Android UI modules render the confirmed Calm Precision design; the app module owns root navigation. Dependency injection remains a data-layer phase because AGP 9 built-in Kotlin is not compatible with kapt.
 
-**Tech Stack:** Kotlin 2.4.0, Android Gradle Plugin 9.2.1, Gradle 9.5.1, Jetpack Compose with Compose BOM 2026.05.01, Material 3, Hilt 2.59.2, JUnit/Kotlin test, Android SDK platform 36.
+**Tech Stack:** Kotlin 2.4.0, Android Gradle Plugin 9.2.1, Gradle 9.5.1, Jetpack Compose with Compose BOM 2026.05.01, Material 3, JUnit/Kotlin test, Android SDK platform 36.
 
 ---
 
@@ -196,8 +196,6 @@ plugins {
     alias(libs.plugins.android.library) apply false
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.kotlin.compose) apply false
-    alias(libs.plugins.kotlin.kapt) apply false
-    alias(libs.plugins.hilt) apply false
 }
 ```
 
@@ -209,14 +207,11 @@ agp = "9.2.1"
 kotlin = "2.4.0"
 composeBom = "2026.05.01"
 activityCompose = "1.13.0"
-androidxCore = "1.19.0"
 lifecycle = "2.10.0"
 navigation = "2.9.8"
-hilt = "2.59.2"
 junit = "4.13.2"
 
 [libraries]
-androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "androidxCore" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
 androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }
@@ -226,8 +221,6 @@ compose-ui = { group = "androidx.compose.ui", name = "ui" }
 compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
 compose-material3 = { group = "androidx.compose.material3", name = "material3" }
-hilt-android = { group = "com.google.dagger", name = "hilt-android", version.ref = "hilt" }
-hilt-compiler = { group = "com.google.dagger", name = "hilt-compiler", version.ref = "hilt" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 [plugins]
@@ -235,8 +228,6 @@ android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
-kotlin-kapt = { id = "org.jetbrains.kotlin.kapt", version.ref = "kotlin" }
-hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 ```
 
 - [ ] **Step 4: Verify module graph**
@@ -652,10 +643,6 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.ui.tooling.preview)
     debugImplementation(libs.compose.ui.tooling)
-}
-
-kapt {
-    correctErrorTypes = true
 }
 ```
 
@@ -1117,8 +1104,6 @@ git commit -m "feat: add records home UI slice"
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.kotlin.kapt)
-    alias(libs.plugins.hilt)
 }
 
 android {
@@ -1137,7 +1122,6 @@ android {
 dependencies {
     implementation(project(":core:ui"))
     implementation(project(":feature:records"))
-    implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.navigation.compose)
@@ -1145,8 +1129,6 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
     implementation(libs.compose.ui.tooling.preview)
-    implementation(libs.hilt.android)
-    kapt(libs.hilt.compiler)
     debugImplementation(libs.compose.ui.tooling)
 }
 ```
@@ -1206,9 +1188,7 @@ Create `app/src/main/res/drawable/ic_launcher_round.xml` with the same content a
 package com.vetoer.recordall
 
 import android.app.Application
-import dagger.hilt.android.HiltAndroidApp
 
-@HiltAndroidApp
 class RecordAllApplication : Application()
 ```
 
@@ -1221,9 +1201,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import com.vetoer.recordall.core.ui.theme.RecordAllTheme
-import dagger.hilt.android.AndroidEntryPoint
 
-@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
