@@ -7,10 +7,14 @@
 - [产品需求文档](product-requirements.md)
 - [数据模型设计](data-model.md)
 - [技术架构与项目框架](technical-architecture.md)
+- [UI 设计规范](ui-design-guidelines.md)
+- [HTML 移动端原型](prototypes/record-all-mobile-prototype.html)
+- [原型总览 PNG](prototypes/record-all-mobile-prototype.png)
 - [开发规范与语言约定](development-guidelines.md)
 - [实施路线图](implementation-roadmap.md)
 - [技术选型 ADR](adr/0001-android-stack.md)
 - [Superpowers 设计规格](superpowers/specs/2026-06-08-record-all-design.md)
+- [UI 设计规格](superpowers/specs/2026-06-08-record-all-ui-design.md)
 
 ## 当前确认的关键决策
 
@@ -21,4 +25,3 @@
 - 数据策略采用本地优先，预留云同步能力。
 - 统计第一版包含基础统计和可视化。
 - 提醒第一版支持“超过 N 天未记录时提醒”。
-

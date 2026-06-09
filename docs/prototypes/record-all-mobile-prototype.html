@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Record All Mobile UI Prototype</title>
+  <style>
+    :root {
+      --canvas: #f7f8f6;
+      --surface: #ffffff;
+      --surface-subtle: #eef3f0;
+      --ink: #20242a;
+      --ink-2: #66707a;
+      --ink-3: #9aa3ad;
+      --line: #dde4e0;
+      --green: #2f6f5e;
+      --blue: #3e6fd8;
+      --coral: #d86f5b;
+      --amber: #c9912e;
+      --violet: #7b61c8;
+      --teal: #1c8a8a;
+      --shadow: 0 18px 40px rgba(32, 36, 42, 0.12);
+      color-scheme: light;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+    }
+
+    .page {
+      min-height: 100vh;
+      padding: 32px;
+    }
+
+    .header {
+      max-width: 1220px;
+      margin: 0 auto 28px;
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 24px;
+      align-items: end;
+    }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 34px;
+      line-height: 1.12;
+      letter-spacing: 0;
+    }
+
+    .intro {
+      margin: 12px 0 0;
+      color: var(--ink-2);
+      font-size: 15px;
+      line-height: 1.7;
+      max-width: 760px;
+    }
+
+    .style-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 18px;
+    }
+
+    .tokens {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .swatch {
+      height: 40px;
+      border-radius: 8px;
+      border: 1px solid rgba(32, 36, 42, 0.08);
+    }
+
+    .label {
+      color: var(--ink-2);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .screens {
+      max-width: 1220px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(210px, 1fr));
+      gap: 18px;
+      align-items: start;
+    }
+
+    .phone-wrap {
+      display: grid;
+      gap: 10px;
+    }
+
+    .caption {
+      font-size: 13px;
+      color: var(--ink-2);
+      line-height: 1.5;
+    }
+
+    .phone {
+      width: 100%;
+      aspect-ratio: 9 / 19.5;
+      background: #121417;
+      border-radius: 30px;
+      padding: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    .screen {
+      height: 100%;
+      background: var(--canvas);
+      border-radius: 23px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid rgba(255, 255, 255, 0.5);
+    }
+
+    .status {
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .content {
+      flex: 1;
+      padding: 12px;
+      overflow: hidden;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .title-block p {
+      margin: 0;
+      color: var(--ink-2);
+      font-size: 10px;
+    }
+
+    .title-block h2 {
+      margin: 1px 0 0;
+      font-size: 19px;
+      line-height: 1.1;
+      letter-spacing: 0;
+    }
+
+    .icon-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .icon-btn,
+    .small-btn {
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      border-radius: 999px;
+      height: 30px;
+      min-width: 30px;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .small-btn {
+      padding: 0 10px;
+      font-size: 11px;
+      border-radius: 8px;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .metric,
+    .row,
+    .note,
+    .event,
+    .setting {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .metric {
+      padding: 10px;
+    }
+
+    .metric strong {
+      display: block;
+      font-size: 20px;
+      line-height: 1;
+    }
+
+    .metric span,
+    .row span,
+    .note span,
+    .event span,
+    .setting span {
+      color: var(--ink-2);
+      font-size: 10px;
+    }
+
+    .list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 10px 1fr auto;
+      gap: 10px;
+      align-items: center;
+      padding: 10px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 32px;
+      border-radius: 6px;
+      background: var(--green);
+    }
+
+    .row h3,
+    .note h3,
+    .event h3 {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.25;
+    }
+
+    .days {
+      text-align: right;
+      min-width: 42px;
+    }
+
+    .days strong {
+      display: block;
+      font-size: 22px;
+      line-height: 1;
+    }
+
+    .days em {
+      color: var(--ink-2);
+      font-size: 10px;
+      font-style: normal;
+    }
+
+    .fab {
+      position: absolute;
+      right: 18px;
+      bottom: 58px;
+      width: 46px;
+      height: 46px;
+      border-radius: 999px;
+      background: var(--green);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 26px;
+      font-weight: 500;
+      box-shadow: 0 14px 26px rgba(47, 111, 94, 0.28);
+    }
+
+    .screen-inner {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .nav {
+      height: 48px;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      align-items: center;
+      gap: 3px;
+      border-top: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.88);
+      padding: 4px 6px 6px;
+    }
+
+    .nav div {
+      text-align: center;
+      color: var(--ink-3);
+      font-size: 9px;
+      font-weight: 700;
+      padding: 5px 0;
+      border-radius: 8px;
+    }
+
+    .nav .active {
+      background: var(--surface-subtle);
+      color: var(--green);
+    }
+
+    .hero-stat {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 13px;
+      margin-bottom: 10px;
+    }
+
+    .hero-stat h2 {
+      margin: 0;
+      font-size: 36px;
+      line-height: 0.95;
+    }
+
+    .hero-stat p {
+      margin: 8px 0 0;
+      color: var(--ink-2);
+      font-size: 11px;
+      line-height: 1.4;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .primary {
+      border: 0;
+      background: var(--green);
+      color: #fff;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-weight: 800;
+      font-size: 12px;
+    }
+
+    .timeline {
+      display: grid;
+      gap: 7px;
+    }
+
+    .event {
+      padding: 9px;
+      display: grid;
+      grid-template-columns: 32px 1fr;
+      gap: 8px;
+    }
+
+    .date-chip {
+      background: var(--surface-subtle);
+      border-radius: 8px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--green);
+    }
+
+    .calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px;
+      margin-bottom: 10px;
+    }
+
+    .day,
+    .weekday {
+      aspect-ratio: 1;
+      display: grid;
+      place-items: center;
+      font-size: 9px;
+      color: var(--ink-2);
+      border-radius: 4px;
+      position: relative;
+    }
+
+    .weekday {
+      aspect-ratio: auto;
+      height: 16px;
+      font-weight: 800;
+      color: var(--ink-3);
+    }
+
+    .day.active {
+      background: var(--green);
+      color: #fff;
+      font-weight: 800;
+    }
+
+    .day.has::after {
+      content: "";
+      position: absolute;
+      bottom: 3px;
+      width: 4px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--coral);
+    }
+
+    .day.active::after {
+      background: #fff;
+    }
+
+    .chart {
+      height: 82px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      align-items: flex-end;
+      gap: 6px;
+      margin-bottom: 9px;
+    }
+
+    .bar {
+      flex: 1;
+      border-radius: 5px 5px 2px 2px;
+      background: var(--blue);
+      min-height: 10px;
+    }
+
+    .heatmap {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      gap: 3px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 9px;
+    }
+
+    .heat {
+      aspect-ratio: 1;
+      border-radius: 3px;
+      background: #dfe8e3;
+    }
+
+    .note {
+      padding: 10px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      margin-top: 7px;
+      padding: 3px 7px;
+      border-radius: 999px;
+      background: rgba(123, 97, 200, 0.12);
+      color: var(--violet);
+      font-size: 9px;
+      font-weight: 800;
+    }
+
+    .search {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 9px 10px;
+      margin-bottom: 10px;
+      color: var(--ink-3);
+      font-size: 11px;
+    }
+
+    @media (max-width: 1180px) {
+      .screens {
+        grid-template-columns: repeat(3, minmax(220px, 1fr));
+      }
+
+      .header {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 780px) {
+      .page {
+        padding: 20px;
+      }
+
+      .screens {
+        grid-template-columns: 1fr;
+      }
+
+      .phone {
+        max-width: 320px;
+        margin: 0 auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="header">
+      <div>
+        <p class="eyebrow">Record All UI Prototype</p>
+        <h1>Calm Precision：简洁、现代、清晰，同时保留生活感。</h1>
+        <p class="intro">这组原型覆盖第一版的核心界面：记录首页、事项详情、日历、统计、笔记。整体采用本地优先个人工具的气质：低干扰、强扫描、轻量可视化。</p>
+      </div>
+      <div class="style-card">
+        <div class="label">Palette</div>
+        <div class="tokens">
+          <div class="swatch" style="background:#2f6f5e"></div>
+          <div class="swatch" style="background:#3e6fd8"></div>
+          <div class="swatch" style="background:#d86f5b"></div>
+          <div class="swatch" style="background:#c9912e"></div>
+          <div class="swatch" style="background:#7b61c8"></div>
+          <div class="swatch" style="background:#eef3f0"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screens">
+      <div class="phone-wrap">
+        <div class="phone">
+          <div class="screen">
+            <div class="status"><span>9:41</span><span>● ● ●</span></div>
+            <div class="screen-inner">
+              <div class="content">
+                <div class="topbar">
+                  <div class="title-block">
+                    <p>6月8日 周一</p>
+                    <h2>记录</h2>
+                  </div>
+                  <div class="icon-row">
+                    <div class="icon-btn">⌕</div>
+                    <div class="icon-btn">⋯</div>
+                  </div>
+                </div>
+                <div class="summary">
+                  <div class="metric"><strong>12</strong><span>本月记录</span></div>
+                  <div class="metric"><strong style="color:var(--coral)">3</strong><span>需要关注</span></div>
+                </div>
+                <div class="list">
+                  <div class="row">
+                    <div class="dot" style="background:var(--coral)"></div>
+                    <div><h3>理发</h3><span>上次 5月3日 · 30天提醒</span></div>
+                    <div class="days"><strong>36</strong><em>天前</em></div>
+                  </div>
+                  <div class="row">
+                    <div class="dot" style="background:var(--green)"></div>
+                    <div><h3>打网球</h3><span>上次 6月3日 · 有笔记</span></div>
+                    <div class="days"><strong>5</strong><em>天前</em></div>
+                  </div>
+                  <div class="row">
+                    <div class="dot" style="background:var(--blue)"></div>
+                    <div><h3>体检</h3><span>上次 3月18日</span></div>
+                    <div class="days"><strong>82</strong><em>天前</em></div>
+                  </div>
+                  <div class="row">
+                    <div class="dot" style="background:var(--amber)"></div>
+                    <div><h3>换牙刷</h3><span>上次 5月24日</span></div>
+                    <div class="days"><strong>15</strong><em>天前</em></div>
+                  </div>
+                </div>
+              </div>
+              <div class="fab">+</div>
+              <nav class="nav"><div class="active">记录</div><div>日历</div><div>统计</div><div>笔记</div><div>设置</div></nav>
+            </div>
+          </div>
+        </div>
+        <div class="caption">记录首页：第一眼看到上次时间和距今天数，快速新增始终可达。</div>
+      </div>
+
+      <div class="phone-wrap">
+        <div class="phone">
+          <div class="screen">
+            <div class="status"><span>9:41</span><span>● ● ●</span></div>
+            <div class="screen-inner">
+              <div class="content">
+                <div class="topbar">
+                  <div class="title-block">
+                    <p>事项详情</p>
+                    <h2>打网球</h2>
+                  </div>
+                  <div class="icon-row"><div class="icon-btn">✎</div></div>
+                </div>
+                <div class="hero-stat">
+                  <h2>5 <span style="font-size:13px;color:var(--ink-2)">天前</span></h2>
+                  <p>最近一次：6月3日 18:30。平均每 8 天一次。</p>
+                </div>
+                <div class="actions">
+                  <button class="primary">记录一次</button>
+                  <button class="small-btn">提醒</button>
+                </div>
+                <div class="summary">
+                  <div class="metric"><strong>18</strong><span>总次数</span></div>
+                  <div class="metric"><strong>16</strong><span>最长间隔</span></div>
+                </div>
+                <div class="timeline">
+                  <div class="event"><div class="date-chip">6/3</div><div><h3>室外场</h3><span>反手稳定了一点</span></div></div>
+                  <div class="event"><div class="date-chip">5/27</div><div><h3>训练课</h3><span>发球练习 40 分钟</span></div></div>
+                  <div class="event"><div class="date-chip">5/18</div><div><h3>双打</h3><span>节奏不错</span></div></div>
+                </div>
+              </div>
+              <nav class="nav"><div class="active">记录</div><div>日历</div><div>统计</div><div>笔记</div><div>设置</div></nav>
+            </div>
+          </div>
+        </div>
+        <div class="caption">事项详情：大数字给状态，统计和时间轴承接回顾。</div>
+      </div>
+
+      <div class="phone-wrap">
+        <div class="phone">
+          <div class="screen">
+            <div class="status"><span>9:41</span><span>● ● ●</span></div>
+            <div class="screen-inner">
+              <div class="content">
+                <div class="topbar">
+                  <div class="title-block">
+                    <p>按日期查看</p>
+                    <h2>六月</h2>
+                  </div>
+                  <div class="icon-row"><div class="icon-btn">‹</div><div class="icon-btn">›</div></div>
+                </div>
+                <div class="calendar-grid">
+                  <div class="weekday">一</div><div class="weekday">二</div><div class="weekday">三</div><div class="weekday">四</div><div class="weekday">五</div><div class="weekday">六</div><div class="weekday">日</div>
+                  <div class="day">1</div><div class="day has">2</div><div class="day has">3</div><div class="day">4</div><div class="day">5</div><div class="day has">6</div><div class="day">7</div>
+                  <div class="day active has">8</div><div class="day">9</div><div class="day">10</div><div class="day has">11</div><div class="day">12</div><div class="day">13</div><div class="day">14</div>
+                  <div class="day">15</div><div class="day">16</div><div class="day has">17</div><div class="day">18</div><div class="day">19</div><div class="day">20</div><div class="day">21</div>
+                  <div class="day has">22</div><div class="day">23</div><div class="day">24</div><div class="day">25</div><div class="day">26</div><div class="day">27</div><div class="day">28</div>
+                </div>
+                <div class="list">
+                  <div class="event"><div class="date-chip">18:30</div><div><h3>打网球</h3><span>室外场 · 反手稳定了一点</span></div></div>
+                  <div class="event"><div class="date-chip">09:10</div><div><h3>换牙刷</h3><span>补录事项</span></div></div>
+                </div>
+              </div>
+              <nav class="nav"><div>记录</div><div class="active">日历</div><div>统计</div><div>笔记</div><div>设置</div></nav>
+            </div>
+          </div>
+        </div>
+        <div class="caption">日历：日期格清爽，事件点保持轻量，不把月视图塞满。</div>
+      </div>
+
+      <div class="phone-wrap">
+        <div class="phone">
+          <div class="screen">
+            <div class="status"><span>9:41</span><span>● ● ●</span></div>
+            <div class="screen-inner">
+              <div class="content">
+                <div class="topbar">
+                  <div class="title-block">
+                    <p>频率与趋势</p>
+                    <h2>统计</h2>
+                  </div>
+                  <button class="small-btn">本月</button>
+                </div>
+                <div class="summary">
+                  <div class="metric"><strong>42</strong><span>全部记录</span></div>
+                  <div class="metric"><strong>7.8</strong><span>平均间隔</span></div>
+                </div>
+                <div class="chart">
+                  <div class="bar" style="height:28%"></div>
+                  <div class="bar" style="height:48%;background:var(--teal)"></div>
+                  <div class="bar" style="height:35%"></div>
+                  <div class="bar" style="height:72%;background:var(--green)"></div>
+                  <div class="bar" style="height:44%;background:var(--amber)"></div>
+                  <div class="bar" style="height:64%;background:var(--violet)"></div>
+                  <div class="bar" style="height:52%"></div>
+                </div>
+                <div class="heatmap">
+                  <div class="heat"></div><div class="heat" style="background:#b7d0c2"></div><div class="heat"></div><div class="heat" style="background:#2f6f5e"></div><div class="heat"></div><div class="heat" style="background:#85b49b"></div><div class="heat"></div><div class="heat"></div><div class="heat" style="background:#d86f5b"></div>
+                  <div class="heat"></div><div class="heat"></div><div class="heat" style="background:#85b49b"></div><div class="heat"></div><div class="heat"></div><div class="heat" style="background:#c9912e"></div><div class="heat"></div><div class="heat" style="background:#3e6fd8"></div><div class="heat"></div>
+                  <div class="heat" style="background:#b7d0c2"></div><div class="heat"></div><div class="heat"></div><div class="heat"></div><div class="heat" style="background:#2f6f5e"></div><div class="heat"></div><div class="heat"></div><div class="heat" style="background:#7b61c8"></div><div class="heat"></div>
+                </div>
+                <div class="list">
+                  <div class="row"><div class="dot"></div><div><h3>打网球</h3><span>本月 3 次 · 平均 8 天</span></div><div class="days"><strong>5</strong><em>天前</em></div></div>
+                  <div class="row"><div class="dot" style="background:var(--coral)"></div><div><h3>理发</h3><span>超出提醒 6 天</span></div><div class="days"><strong>36</strong><em>天前</em></div></div>
+                </div>
+              </div>
+              <nav class="nav"><div>记录</div><div>日历</div><div class="active">统计</div><div>笔记</div><div>设置</div></nav>
+            </div>
+          </div>
+        </div>
+        <div class="caption">统计：图表轻量，重点仍然是频率和间隔，而不是复杂分析面板。</div>
+      </div>
+
+      <div class="phone-wrap">
+        <div class="phone">
+          <div class="screen">
+            <div class="status"><span>9:41</span><span>● ● ●</span></div>
+            <div class="screen-inner">
+              <div class="content">
+                <div class="topbar">
+                  <div class="title-block">
+                    <p>轻量记录</p>
+                    <h2>笔记</h2>
+                  </div>
+                  <div class="icon-row"><div class="icon-btn">+</div></div>
+                </div>
+                <div class="search">搜索笔记、事项或日期</div>
+                <div class="list">
+                  <div class="note">
+                    <h3>网球训练手感</h3>
+                    <span>反手稳定了一点，下次继续练落点...</span>
+                    <div class="tag">关联：打网球 · 6月3日</div>
+                  </div>
+                  <div class="note">
+                    <h3>最近要安排的事</h3>
+                    <span>理发、牙刷、体检报告复查。</span>
+                    <div class="tag" style="background:rgba(47,111,94,0.12);color:var(--green)">独立笔记</div>
+                  </div>
+                  <div class="note">
+                    <h3>体检注意项</h3>
+                    <span>下次预约时记得提前一天空腹。</span>
+                    <div class="tag" style="background:rgba(62,111,216,0.12);color:var(--blue)">关联：体检</div>
+                  </div>
+                </div>
+              </div>
+              <nav class="nav"><div>记录</div><div>日历</div><div>统计</div><div class="active">笔记</div><div>设置</div></nav>
+            </div>
+          </div>
+        </div>
+        <div class="caption">笔记：保持轻量，但通过关联标签把笔记和事项/事件串起来。</div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
+
