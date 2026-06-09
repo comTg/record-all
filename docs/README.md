@@ -11,6 +11,7 @@
 - [HTML 移动端原型](prototypes/record-all-mobile-prototype.html)
 - [原型总览 PNG](prototypes/record-all-mobile-prototype.png)
 - [开发规范与语言约定](development-guidelines.md)
+- [Release 构建与签名](release-build.md)
 - [实施路线图](implementation-roadmap.md)
 - [技术选型 ADR](adr/0001-android-stack.md)
 - [Superpowers 设计规格](superpowers/specs/2026-06-08-record-all-design.md)

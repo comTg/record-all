@@ -1,11 +1,48 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
 
+val signingPropertiesFile = rootProject.file("keystore.properties")
+val signingProperties = Properties().apply {
+    if (signingPropertiesFile.isFile) {
+        signingPropertiesFile.inputStream().use(::load)
+    }
+}
+
+fun signingProperty(name: String): String? =
+    signingProperties.getProperty(name)?.takeIf { it.isNotBlank() }
+
+val releaseStoreFile = signingProperty("storeFile")?.let { rootProject.file(it) }
+val hasReleaseSigningFile = signingPropertiesFile.isFile
+val releaseSigningReady = hasReleaseSigningFile &&
+    releaseStoreFile?.isFile == true &&
+    signingProperty("storePassword") != null &&
+    signingProperty("keyAlias") != null &&
+    signingProperty("keyPassword") != null
+
+if (hasReleaseSigningFile && !releaseSigningReady) {
+    throw GradleException(
+        "keystore.properties exists but release signing values are incomplete or storeFile does not exist."
+    )
+}
+
 android {
     namespace = "com.vetoer.recordall"
     compileSdk = 36
+
+    signingConfigs {
+        if (releaseSigningReady) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = signingProperty("storePassword")
+                keyAlias = signingProperty("keyAlias")
+                keyPassword = signingProperty("keyPassword")
+            }
+        }
+    }
 
     defaultConfig {
         applicationId = "com.vetoer.recordall"
@@ -13,6 +50,14 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+    }
+
+    buildTypes {
+        release {
+            if (releaseSigningReady) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
     }
 }
 
