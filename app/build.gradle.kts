@@ -62,6 +62,8 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:data"))
+    implementation(project(":core:database"))
     implementation(project(":core:ui"))
     implementation(project(":feature:records"))
     implementation(libs.androidx.activity.compose)

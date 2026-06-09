@@ -64,5 +64,6 @@ data class ItemOverview(
     val lastOccurredAt: Instant?,
     val daysSinceLast: Long?,
     val latestNote: String?,
-    val attentionRequired: Boolean
+    val attentionRequired: Boolean,
+    val eventCount: Int = 0
 )

@@ -2,6 +2,7 @@ package com.vetoer.recordall.core.ui.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +13,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,6 +38,7 @@ fun ItemOverviewRow(
     attentionRequired: Boolean,
     accentColor: Color,
     onClick: () -> Unit,
+    onQuickRecord: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -86,6 +90,16 @@ fun ItemOverviewRow(
                     color = RecordAllColors.InkSecondary,
                     style = MaterialTheme.typography.labelSmall
                 )
+                Spacer(modifier = Modifier.height(8.dp))
+                FilledTonalButton(
+                    onClick = onQuickRecord,
+                    modifier = Modifier
+                        .height(32.dp)
+                        .widthIn(min = 64.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp)
+                ) {
+                    Text(text = "记录", style = MaterialTheme.typography.labelMedium)
+                }
             }
         }
     }
@@ -101,7 +115,8 @@ private fun ItemOverviewRowPreview() {
             daysSinceLast = 5,
             attentionRequired = false,
             accentColor = RecordAllColors.AccentPrimary,
-            onClick = {}
+            onClick = {},
+            onQuickRecord = {}
         )
     }
 }

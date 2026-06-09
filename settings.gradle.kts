@@ -19,6 +19,8 @@ rootProject.name = "RecordAll"
 include(":app")
 include(":core:common")
 include(":core:model")
+include(":core:database")
+include(":core:data")
 include(":core:domain")
 include(":core:ui")
 include(":feature:records")
