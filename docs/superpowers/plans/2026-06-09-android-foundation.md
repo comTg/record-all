@@ -69,71 +69,50 @@ Run:
 mkdir -p gradle/wrapper
 tmp_dir="$(mktemp -d)"
 curl -fsSL -o "$tmp_dir/gradle.zip" https://services.gradle.org/distributions/gradle-9.5.1-bin.zip
-unzip -q "$tmp_dir/gradle.zip" "gradle-9.5.1/lib/plugins/gradle-wrapper-9.5.1.jar" -d "$tmp_dir"
-cp "$tmp_dir/gradle-9.5.1/lib/plugins/gradle-wrapper-9.5.1.jar" gradle/wrapper/gradle-wrapper.jar
+unzip -q "$tmp_dir/gradle.zip" -d "$tmp_dir/dist"
+mkdir -p "$tmp_dir/project"
+printf 'rootProject.name = "WrapperSeed"\n' > "$tmp_dir/project/settings.gradle.kts"
+printf 'plugins {}\n' > "$tmp_dir/project/build.gradle.kts"
+(cd "$tmp_dir/project" && "$tmp_dir/dist/gradle-9.5.1/bin/gradle" wrapper --gradle-version 9.5.1 --distribution-type bin --no-daemon --quiet)
+cp "$tmp_dir/project/gradlew" ./gradlew
+cp "$tmp_dir/project/gradlew.bat" ./gradlew.bat
+cp "$tmp_dir/project/gradle/wrapper/gradle-wrapper.jar" gradle/wrapper/gradle-wrapper.jar
+cp "$tmp_dir/project/gradle/wrapper/gradle-wrapper.properties" gradle/wrapper/gradle-wrapper.properties
+chmod +x gradlew
 rm -rf "$tmp_dir"
 ```
 
 Expected: `gradle/wrapper/gradle-wrapper.jar` exists.
 
-- [ ] **Step 2: Create `gradle/wrapper/gradle-wrapper.properties`**
-
-```properties
-distributionBase=GRADLE_USER_HOME
-distributionPath=wrapper/dists
-distributionUrl=https\://services.gradle.org/distributions/gradle-9.5.1-bin.zip
-networkTimeout=10000
-validateDistributionUrl=true
-zipStoreBase=GRADLE_USER_HOME
-zipStorePath=wrapper/dists
-```
-
-- [ ] **Step 3: Create executable `gradlew`**
-
-```sh
-#!/bin/sh
-
-APP_HOME=$(cd "$(dirname "$0")" && pwd -P) || exit
-CLASSPATH=$APP_HOME/gradle/wrapper/gradle-wrapper.jar
-
-DEFAULT_JVM_OPTS='"-Xmx64m" "-Xms64m"'
-
-if [ -n "$JAVA_HOME" ]; then
-  JAVACMD="$JAVA_HOME/bin/java"
-else
-  JAVACMD=java
-fi
-
-exec "$JAVACMD" $DEFAULT_JVM_OPTS $JAVA_OPTS $GRADLE_OPTS \
-  -Dorg.gradle.appname=gradlew \
-  -classpath "$CLASSPATH" \
-  org.gradle.wrapper.GradleWrapperMain "$@"
-```
+- [ ] **Step 2: Verify `gradle/wrapper/gradle-wrapper.properties`**
 
 Run:
 
 ```bash
-chmod +x gradlew
+rg -n 'distributionUrl=.*gradle-9\\.5\\.1-bin\\.zip' gradle/wrapper/gradle-wrapper.properties
 ```
 
-Expected: `./gradlew --version` can start downloading Gradle.
+Expected: one matching `distributionUrl` line.
 
-- [ ] **Step 4: Create `gradlew.bat`**
+- [ ] **Step 3: Verify executable `gradlew`**
 
-```bat
-@rem Gradle startup script for Windows
-@echo off
-set APP_HOME=%~dp0
-set CLASSPATH=%APP_HOME%\gradle\wrapper\gradle-wrapper.jar
+Run:
 
-if defined JAVA_HOME (
-  set JAVA_EXE=%JAVA_HOME%\bin\java.exe
-) else (
-  set JAVA_EXE=java.exe
-)
-
-"%JAVA_EXE%" -Dorg.gradle.appname=gradlew -classpath "%CLASSPATH%" org.gradle.wrapper.GradleWrapperMain %*
+```bash
+test -x gradlew
 ```
+
+Expected: command exits 0.
+
+- [ ] **Step 4: Verify `gradlew.bat`**
+
+Run:
+
+```bash
+rg -n 'Gradle startup script for Windows|gradle-wrapper\.jar' gradlew.bat
+```
+
+Expected: Windows startup script and wrapper jar execution line are present.
 
 - [ ] **Step 5: Create local SDK config**
 
@@ -1368,7 +1347,7 @@ git commit -m "docs: note Android foundation progress"
 
 ## Implementation Notes
 
-- If `./gradlew --version` fails because the wrapper JAR is invalid, use the Gradle distribution extraction command in Task 1 again and replace `gradle/wrapper/gradle-wrapper.jar`.
+- If `./gradlew --version` fails because the wrapper JAR is invalid, use the Gradle wrapper generation command in Task 1 again and replace `gradlew`, `gradlew.bat`, and `gradle/wrapper/*`.
 - If AGP 9.2.1 rejects Gradle 9.5.1, switch only the Gradle distribution to the minimum compatible 9.x version printed by the error, then rerun `./gradlew --version` and `./gradlew :app:assembleDebug`.
 - Keep `local.properties` uncommitted because it contains a machine-specific SDK path.
 
