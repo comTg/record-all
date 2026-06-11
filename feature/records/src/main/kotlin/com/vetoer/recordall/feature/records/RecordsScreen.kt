@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -194,7 +195,8 @@ fun RecordsScreen(
                 Text(text = "+", style = MaterialTheme.typography.headlineSmall)
             }
         },
-        containerColor = RecordAllColors.SurfaceCanvas
+        containerColor = RecordAllColors.SurfaceCanvas,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
         LazyColumn(
             modifier = Modifier
@@ -207,18 +209,6 @@ fun RecordsScreen(
         ) {
             item {
                 Column {
-                    Text(
-                        text = uiState.headerDate,
-                        color = RecordAllColors.InkSecondary,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Text(
-                        text = "记录",
-                        color = RecordAllColors.InkPrimary,
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -296,7 +286,8 @@ private fun RecordDetailScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = RecordAllColors.SurfaceCanvas
+        containerColor = RecordAllColors.SurfaceCanvas,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
         LazyColumn(
             modifier = Modifier

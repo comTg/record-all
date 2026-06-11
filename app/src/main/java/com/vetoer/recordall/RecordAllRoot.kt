@@ -12,10 +12,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,7 +28,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.vetoer.recordall.core.data.RecordRepository
@@ -33,28 +44,48 @@ import com.vetoer.recordall.feature.records.RecordsRoute
 
 private enum class AppDestination(
     val label: String,
-    val marker: String
+    val icon: ImageVector
 ) {
-    Records("记录", "记"),
-    Calendar("日历", "历"),
-    Stats("统计", "统"),
-    Notes("笔记", "笔"),
-    Settings("设置", "设")
+    Records("记录", Icons.Filled.Checklist),
+    Calendar("日历", Icons.Filled.CalendarMonth),
+    Stats("统计", Icons.Filled.BarChart),
+    Notes("笔记", Icons.Filled.Description),
+    Settings("设置", Icons.Filled.Settings)
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecordAllRoot(recordRepository: RecordRepository) {
     var selectedDestination by remember { mutableStateOf(AppDestination.Records) }
 
     Scaffold(
         containerColor = RecordAllColors.SurfaceCanvas,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = selectedDestination.label,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = RecordAllColors.SurfaceBase,
+                    titleContentColor = RecordAllColors.InkPrimary
+                )
+            )
+        },
         bottomBar = {
             NavigationBar(containerColor = Color.White) {
                 AppDestination.entries.forEach { destination ->
                     NavigationBarItem(
                         selected = destination == selectedDestination,
                         onClick = { selectedDestination = destination },
-                        icon = { Text(text = destination.marker) },
+                        icon = {
+                            Icon(
+                                imageVector = destination.icon,
+                                contentDescription = destination.label
+                            )
+                        },
                         label = { Text(text = destination.label) }
                     )
                 }
