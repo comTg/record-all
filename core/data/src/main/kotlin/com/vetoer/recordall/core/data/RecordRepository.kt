@@ -15,6 +15,11 @@ interface RecordRepository {
         zoneId: ZoneId
     ): Flow<List<ItemOverview>>
 
+    fun observeArchivedItemOverviews(
+        today: LocalDate,
+        zoneId: ZoneId
+    ): Flow<List<ItemOverview>>
+
     fun observeMonthEventCount(
         month: YearMonth,
         zoneId: ZoneId
@@ -22,11 +27,31 @@ interface RecordRepository {
 
     fun observeEventsForItem(itemId: EntityId): Flow<List<EventRecord>>
 
+    fun observeEventsInRange(
+        startInclusive: Instant,
+        endExclusive: Instant
+    ): Flow<List<EventRecord>>
+
+    fun observeAllEvents(): Flow<List<EventRecord>>
+
     suspend fun createItem(
         name: String,
         colorKey: String,
+        iconKey: String? = null,
+        description: String? = null,
         reminderThresholdDays: Int? = null
     ): EntityId
+
+    suspend fun updateItem(
+        itemId: EntityId,
+        name: String,
+        colorKey: String?,
+        iconKey: String? = null,
+        description: String? = null,
+        reminderThresholdDays: Int? = null
+    )
+
+    suspend fun setItemArchived(itemId: EntityId, archived: Boolean)
 
     suspend fun recordEvent(
         itemId: EntityId,
@@ -34,6 +59,13 @@ interface RecordRepository {
         timeZoneId: String,
         note: String? = null
     ): EntityId
+
+    suspend fun updateEvent(
+        eventId: EntityId,
+        occurredAt: Instant,
+        timeZoneId: String,
+        note: String? = null
+    )
 
     suspend fun deleteEvent(eventId: EntityId)
 

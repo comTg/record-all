@@ -4,6 +4,7 @@
 .superpowers/
 .worktrees/
 build/
+bin/
 local.properties
 keystore.properties
 keystore/

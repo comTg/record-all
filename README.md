@@ -16,33 +16,37 @@ Record All 是一个本地优先的 Android 个人记录应用，用来快速回
 
 ## 项目状态
 
-当前仓库处于早期开发阶段，已经具备可运行的 Android 多模块基础和记录功能闭环。
+当前仓库的五个底部导航模块均已可用,具备完整的本地记录闭环、日历、统计、笔记、提醒与设置/导出能力。
 
 已实现：
 
 - Android 原生多模块工程，使用 Gradle Kotlin DSL 和 Version Catalog 管理依赖。
-- Jetpack Compose + Material 3 应用壳，包含底部导航。
-- 记录首页：事项列表、搜索、本月记录数、需要关注数量。
-- 事项管理：新增事项、颜色选择。
-- 事件记录：快速记录今天、补录历史日期、填写备注、软删除事件。
-- 事项详情：历史时间轴、总次数、平均间隔、最长间隔。
-- 本地 Room 数据库、Repository、本地优先数据流和预览种子数据。
-- 核心日期、统计和 Repository 行为的 JVM 单元测试。
+- Jetpack Compose + Material 3 应用壳，使用 Navigation Compose 的底部导航真实路由。
+- 记录模块：事项列表/搜索/排序、本月记录数、需要关注数量;新增/编辑/归档事项(名称、颜色、图标、描述、提醒阈值);快速记录、补录(DatePicker)、事件编辑与删除;事项详情含时间轴、总次数、平均/最长间隔与关联笔记。
+- 日历模块：月视图、每日事件标记、点选日期查看当天事件、按事项筛选。
+- 统计模块：全局概览、近 12 个月趋势、星期分布热力、单事项统计。
+- 笔记模块：独立笔记、搜索、置顶、关联事项。
+- 提醒：基于 WorkManager 的“超过 N 天未记录”通知,含 Android 13+ 通知权限流程。
+- 设置：浅色/深色/跟随系统主题、JSON 全量与 CSV 事件导出、关于页。
+- 本地 Room 数据库、Repository(记录/笔记)、本地优先数据流、AppContainer 依赖容器、Room migration 脚手架、sync 边界 no-op 占位。
+- 核心日期、统计、记录与笔记 Repository 行为的 JVM 单元测试。
 
 规划中：
 
-- 日历、统计、笔记、设置等模块的完整页面。
-- 事项编辑、归档、排序、提醒配置。
-- 数据导出、通知提醒、深色模式完善和无障碍检查。
-- 后续同步边界和云端实现。
+- 将事项详情、编辑下沉为独立 navigation 路由,并视规模评估迁移到 Hilt。
+- 笔记关联到具体事件、事件详情页、日历热力图与更丰富的统计图表。
+- 真正的云同步实现(当前仅保留边界)与 Room migration 测试。
+- 更完整的无障碍走查与发布签名流程。
 
 ## 技术栈
 
 - 语言：Kotlin
-- UI：Jetpack Compose、Material 3
-- 架构：模块化、MVVM、Repository
+- UI：Jetpack Compose、Material 3、Navigation Compose
+- 架构：模块化、MVVM、Repository、手写依赖容器(AppContainer)
 - 异步：Kotlin Coroutines、Flow
 - 数据库：Room
+- 偏好：DataStore(主题设置)
+- 后台：WorkManager(提醒检查)
 - 构建：Gradle Wrapper、Gradle Kotlin DSL、Version Catalog
 - 测试：JUnit、kotlin-test、kotlinx-coroutines-test
 
@@ -61,7 +65,10 @@ Record All 是一个本地优先的 Android 个人记录应用，用来快速回
 │   ├── domain/             # 业务计算，例如统计间隔
 │   └── ui/                 # 主题、设计 token、通用 Compose 组件
 ├── feature/
-│   └── records/            # 记录首页、事项详情、事件记录 UI
+│   ├── records/            # 记录首页、事项详情、事件记录 UI
+│   ├── notes/              # 笔记列表与编辑
+│   ├── calendar/           # 月历与当天事件
+│   └── stats/              # 统计概览与图表
 ├── docs/                   # 产品、架构、数据模型、路线图和原型文档
 └── gradle/                 # Gradle wrapper 与版本目录
 ```
@@ -156,4 +163,4 @@ keyPassword=...
 
 ## 许可证
 
-当前仓库尚未声明开源许可证。正式复用、分发或商用前，请先等待维护者补充 `LICENSE` 文件或取得明确授权。
+本项目基于 MIT 许可证开源，详见 [LICENSE](LICENSE)。

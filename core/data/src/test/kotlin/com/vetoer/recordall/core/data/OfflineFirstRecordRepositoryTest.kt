@@ -1,23 +1,18 @@
 package com.vetoer.recordall.core.data
 
-import com.vetoer.recordall.core.database.RecordDao
 import com.vetoer.recordall.core.database.entity.EventRecordEntity
-import com.vetoer.recordall.core.database.entity.NoteEntity
-import com.vetoer.recordall.core.database.entity.TrackableItemEntity
-import com.vetoer.recordall.core.database.model.ItemOverviewEntity
 import com.vetoer.recordall.core.model.EntityId
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 class OfflineFirstRecordRepositoryTest {
@@ -126,105 +121,107 @@ class OfflineFirstRecordRepositoryTest {
         assertEquals("PENDING_DELETE", storedEvent.syncState)
         assertTrue(visibleEvents.isEmpty())
     }
-}
 
-private class FakeRecordDao : RecordDao {
-    private val itemsFlow = MutableStateFlow<List<TrackableItemEntity>>(emptyList())
-    private val eventsFlow = MutableStateFlow<List<EventRecordEntity>>(emptyList())
+    @Test
+    fun updateItemWritesEditableFieldsAndMarksPendingUpdate() = runTest {
+        val dao = FakeRecordDao()
+        val repository = OfflineFirstRecordRepository(
+            recordDao = dao,
+            clock = clock,
+            idGenerator = { "item-1" }
+        )
+        repository.createItem(name = "理发", colorKey = "coral")
 
-    val items: List<TrackableItemEntity>
-        get() = itemsFlow.value
+        repository.updateItem(
+            itemId = EntityId("item-1"),
+            name = "剪发",
+            colorKey = "blue",
+            iconKey = "content_cut",
+            description = "换一家店",
+            reminderThresholdDays = 30
+        )
 
-    val events: List<EventRecordEntity>
-        get() = eventsFlow.value
-
-    override fun observeItemOverviews(): Flow<List<ItemOverviewEntity>> {
-        return itemsFlow.map { items ->
-            items.map { item ->
-                val itemEvents = events.filter { event ->
-                    event.itemId == item.id && event.deletedAt == null
-                }
-                val latest = itemEvents.maxByOrNull { it.occurredAt }
-                ItemOverviewEntity(
-                    item = item,
-                    lastOccurredAt = latest?.occurredAt,
-                    latestNote = latest?.note,
-                    eventCount = itemEvents.size
-                )
-            }
-        }
+        val item = dao.items.single()
+        assertEquals("剪发", item.name)
+        assertEquals("blue", item.colorKey)
+        assertEquals("content_cut", item.iconKey)
+        assertEquals("换一家店", item.description)
+        assertTrue(item.reminderEnabled)
+        assertEquals(30, item.reminderThresholdDays)
+        assertEquals("PENDING_UPDATE", item.syncState)
+        assertEquals(2, item.version)
     }
 
-    override fun observeEventsForItem(itemId: String): Flow<List<EventRecordEntity>> {
-        return eventsFlow.map { events ->
-            events.filter { it.itemId == itemId && it.deletedAt == null }
-                .sortedByDescending { it.occurredAt }
-        }
+    @Test
+    fun archiveItemHidesFromActiveOverviewAndUnarchiveRestores() = runTest {
+        val dao = FakeRecordDao()
+        val repository = OfflineFirstRecordRepository(
+            recordDao = dao,
+            clock = clock,
+            idGenerator = { "item-1" }
+        )
+        val today = LocalDate.of(2026, 6, 9)
+        val zone = ZoneId.of("America/Los_Angeles")
+        repository.createItem(name = "理发", colorKey = "coral")
+
+        repository.setItemArchived(EntityId("item-1"), archived = true)
+        val activeAfterArchive = repository.observeItemOverviews(today, zone).first()
+        val archived = repository.observeArchivedItemOverviews(today, zone).first()
+        assertTrue(activeAfterArchive.isEmpty())
+        assertEquals(1, archived.size)
+        assertNotNull(dao.items.single().archivedAt)
+
+        repository.setItemArchived(EntityId("item-1"), archived = false)
+        val activeAfterUnarchive = repository.observeItemOverviews(today, zone).first()
+        assertEquals(1, activeAfterUnarchive.size)
+        assertNull(dao.items.single().archivedAt)
     }
 
-    override fun observeEventCountBetween(
-        startInclusive: Instant,
-        endExclusive: Instant
-    ): Flow<Int> {
-        return eventsFlow.map { events ->
-            events.count { event ->
-                event.deletedAt == null &&
-                    event.occurredAt >= startInclusive &&
-                    event.occurredAt < endExclusive
-            }
-        }
+    @Test
+    fun updateEventModifiesOccurredAtAndNote() = runTest {
+        val dao = FakeRecordDao()
+        val repository = OfflineFirstRecordRepository(
+            recordDao = dao,
+            clock = clock,
+            idGenerator = { "event-1" }
+        )
+        repository.recordEvent(
+            itemId = EntityId("tennis"),
+            occurredAt = Instant.parse("2026-06-01T10:00:00Z"),
+            timeZoneId = "America/Los_Angeles",
+            note = null
+        )
+
+        val updatedAt = Instant.parse("2026-06-05T08:00:00Z")
+        repository.updateEvent(
+            eventId = EntityId("event-1"),
+            occurredAt = updatedAt,
+            timeZoneId = "America/Los_Angeles",
+            note = "改到周五"
+        )
+
+        val event = dao.events.single()
+        assertEquals(updatedAt, event.occurredAt)
+        assertEquals("改到周五", event.note)
+        assertEquals("PENDING_UPDATE", event.syncState)
+        assertEquals(2, event.version)
     }
 
-    override suspend fun itemCount(): Int {
-        return items.size
-    }
+    @Test
+    fun createItemAssignsIncrementingSortOrder() = runTest {
+        val dao = FakeRecordDao()
+        var counter = 0
+        val repository = OfflineFirstRecordRepository(
+            recordDao = dao,
+            clock = clock,
+            idGenerator = { "item-${counter++}" }
+        )
 
-    override suspend fun upsertItem(item: TrackableItemEntity) {
-        itemsFlow.value = items.upsertById(item) { it.id }
-    }
+        repository.createItem(name = "A", colorKey = "blue")
+        repository.createItem(name = "B", colorKey = "coral")
+        repository.createItem(name = "C", colorKey = "leaf")
 
-    override suspend fun upsertItems(items: List<TrackableItemEntity>) {
-        items.forEach { upsertItem(it) }
-    }
-
-    override suspend fun upsertEvent(event: EventRecordEntity) {
-        eventsFlow.value = events.upsertById(event) { it.id }
-    }
-
-    override suspend fun upsertEvents(events: List<EventRecordEntity>) {
-        events.forEach { upsertEvent(it) }
-    }
-
-    override suspend fun softDeleteEvent(
-        eventId: String,
-        deletedAt: Instant,
-        syncState: String
-    ) {
-        eventsFlow.value = events.map { event ->
-            if (event.id == eventId && event.deletedAt == null) {
-                event.copy(
-                    deletedAt = deletedAt,
-                    updatedAt = deletedAt,
-                    version = event.version + 1,
-                    syncState = syncState
-                )
-            } else {
-                event
-            }
-        }
-    }
-
-    override suspend fun upsertNote(note: NoteEntity) = Unit
-}
-
-private inline fun <T> List<T>.upsertById(
-    item: T,
-    idSelector: (T) -> String
-): List<T> {
-    val id = idSelector(item)
-    return if (any { idSelector(it) == id }) {
-        map { if (idSelector(it) == id) item else it }
-    } else {
-        this + item
+        val sortOrders = dao.items.sortedBy { it.sortOrder }.map { it.sortOrder }
+        assertEquals(listOf(0, 1, 2), sortOrders)
     }
 }

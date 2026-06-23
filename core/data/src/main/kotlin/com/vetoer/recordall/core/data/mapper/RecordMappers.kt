@@ -1,11 +1,13 @@
 package com.vetoer.recordall.core.data.mapper
 
 import com.vetoer.recordall.core.database.entity.EventRecordEntity
+import com.vetoer.recordall.core.database.entity.NoteEntity
 import com.vetoer.recordall.core.database.entity.TrackableItemEntity
 import com.vetoer.recordall.core.database.model.ItemOverviewEntity
 import com.vetoer.recordall.core.model.EntityId
 import com.vetoer.recordall.core.model.EventRecord
 import com.vetoer.recordall.core.model.ItemOverview
+import com.vetoer.recordall.core.model.Note
 import com.vetoer.recordall.core.model.SyncState
 import com.vetoer.recordall.core.model.TrackableItem
 import java.time.LocalDate
@@ -68,6 +70,23 @@ internal fun ItemOverviewEntity.toModel(
         latestNote = latestNote,
         attentionRequired = attentionRequired,
         eventCount = eventCount
+    )
+}
+
+internal fun NoteEntity.toModel(): Note {
+    return Note(
+        id = EntityId(id),
+        title = title,
+        body = body,
+        linkedItemId = linkedItemId?.let { EntityId(it) },
+        linkedEventId = linkedEventId?.let { EntityId(it) },
+        pinned = pinned,
+        archivedAt = archivedAt,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+        deletedAt = deletedAt,
+        version = version,
+        syncState = syncState.toSyncState()
     )
 }
 

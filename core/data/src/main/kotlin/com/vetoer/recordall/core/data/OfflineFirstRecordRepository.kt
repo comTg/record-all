@@ -31,6 +31,15 @@ class OfflineFirstRecordRepository(
         }
     }
 
+    override fun observeArchivedItemOverviews(
+        today: LocalDate,
+        zoneId: ZoneId
+    ): Flow<List<ItemOverview>> {
+        return recordDao.observeArchivedItemOverviews().map { overviews ->
+            overviews.map { it.toModel(today = today, zoneId = zoneId) }
+        }
+    }
+
     override fun observeMonthEventCount(
         month: YearMonth,
         zoneId: ZoneId
@@ -46,21 +55,39 @@ class OfflineFirstRecordRepository(
         }
     }
 
+    override fun observeEventsInRange(
+        startInclusive: Instant,
+        endExclusive: Instant
+    ): Flow<List<EventRecord>> {
+        return recordDao.observeEventsBetween(startInclusive, endExclusive).map { events ->
+            events.map { it.toModel() }
+        }
+    }
+
+    override fun observeAllEvents(): Flow<List<EventRecord>> {
+        return recordDao.observeAllEvents().map { events ->
+            events.map { it.toModel() }
+        }
+    }
+
     override suspend fun createItem(
         name: String,
         colorKey: String,
+        iconKey: String?,
+        description: String?,
         reminderThresholdDays: Int?
     ): EntityId {
         val now = clock.instant()
         val id = EntityId(idGenerator())
+        val nextSortOrder = (recordDao.maxSortOrder() ?: -1) + 1
         recordDao.upsertItem(
             TrackableItemEntity(
                 id = id.value,
                 name = name,
-                description = null,
-                iconKey = null,
+                description = description,
+                iconKey = iconKey,
                 colorKey = colorKey,
-                sortOrder = 0,
+                sortOrder = nextSortOrder,
                 archivedAt = null,
                 reminderEnabled = reminderThresholdDays != null,
                 reminderThresholdDays = reminderThresholdDays,
@@ -72,6 +99,36 @@ class OfflineFirstRecordRepository(
             )
         )
         return id
+    }
+
+    override suspend fun updateItem(
+        itemId: EntityId,
+        name: String,
+        colorKey: String?,
+        iconKey: String?,
+        description: String?,
+        reminderThresholdDays: Int?
+    ) {
+        recordDao.updateItem(
+            itemId = itemId.value,
+            name = name,
+            colorKey = colorKey,
+            iconKey = iconKey,
+            description = description,
+            reminderEnabled = reminderThresholdDays != null,
+            reminderThresholdDays = reminderThresholdDays,
+            updatedAt = clock.instant(),
+            syncState = SyncState.PENDING_UPDATE.name
+        )
+    }
+
+    override suspend fun setItemArchived(itemId: EntityId, archived: Boolean) {
+        recordDao.setItemArchived(
+            itemId = itemId.value,
+            archivedAt = if (archived) clock.instant() else null,
+            updatedAt = clock.instant(),
+            syncState = SyncState.PENDING_UPDATE.name
+        )
     }
 
     override suspend fun recordEvent(
@@ -97,6 +154,22 @@ class OfflineFirstRecordRepository(
             )
         )
         return id
+    }
+
+    override suspend fun updateEvent(
+        eventId: EntityId,
+        occurredAt: Instant,
+        timeZoneId: String,
+        note: String?
+    ) {
+        recordDao.updateEvent(
+            eventId = eventId.value,
+            occurredAt = occurredAt,
+            timeZoneId = timeZoneId,
+            note = note,
+            updatedAt = clock.instant(),
+            syncState = SyncState.PENDING_UPDATE.name
+        )
     }
 
     override suspend fun deleteEvent(eventId: EntityId) {

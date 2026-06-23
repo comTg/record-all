@@ -3,11 +3,14 @@ package com.vetoer.recordall.feature.records
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.vetoer.recordall.core.data.NoteRepository
 import com.vetoer.recordall.core.data.RecordRepository
+import com.vetoer.recordall.core.domain.stats.IntervalStatsCalculator
 import com.vetoer.recordall.core.model.EntityId
 import com.vetoer.recordall.core.model.EventRecord
 import com.vetoer.recordall.core.model.ItemOverview
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -22,23 +25,27 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 class RecordsViewModel(
-    private val recordRepository: RecordRepository
+    private val recordRepository: RecordRepository,
+    private val noteRepository: NoteRepository
 ) : ViewModel() {
     private val zoneId: ZoneId = ZoneId.systemDefault()
     private val today: LocalDate = LocalDate.now(zoneId)
     private val currentMonth: YearMonth = YearMonth.from(today)
+    private val sortMode = MutableStateFlow(RecordSortMode.RECENT)
 
     val uiState: StateFlow<RecordsUiState> = combine(
         recordRepository.observeItemOverviews(today = today, zoneId = zoneId),
-        recordRepository.observeMonthEventCount(month = currentMonth, zoneId = zoneId)
-    ) { overviews, monthCount ->
+        recordRepository.observeMonthEventCount(month = currentMonth, zoneId = zoneId),
+        sortMode
+    ) { overviews, monthCount, mode ->
         RecordsUiState(
             isLoading = false,
             today = today,
             headerDate = formatHeaderDate(today),
-            items = overviews.map { it.toUi() },
+            items = overviews.map { it.toUi() }.sortedByMode(mode),
             thisMonthRecordCount = monthCount,
-            attentionCount = overviews.count { it.attentionRequired }
+            attentionCount = overviews.count { it.attentionRequired },
+            sortMode = mode
         )
     }.stateIn(
         scope = viewModelScope,
@@ -50,35 +57,82 @@ class RecordsViewModel(
         )
     )
 
-    init {
-        viewModelScope.launch {
-            recordRepository.seedPreviewDataIfEmpty()
-        }
-    }
-
-    fun observeEventsForItem(itemId: String): Flow<List<EventRecordUi>> {
-        return recordRepository.observeEventsForItem(EntityId(itemId)).map { events ->
-            events.map { it.toUi() }
-        }
-    }
-
-    fun addItem(name: String, colorKey: String) {
-        viewModelScope.launch {
-            recordRepository.createItem(
-                name = name,
-                colorKey = colorKey
+    fun observeItemDetail(itemId: String): Flow<RecordDetailUi> {
+        return combine(
+            recordRepository.observeEventsForItem(EntityId(itemId)),
+            noteRepository.observeNotesForItem(EntityId(itemId))
+        ) { events, notes ->
+            val stats = IntervalStatsCalculator.calculate(events)
+            RecordDetailUi(
+                events = events.map { it.toUi() },
+                totalCount = stats.totalCount,
+                averageIntervalDays = stats.averageIntervalDays,
+                longestIntervalDays = stats.longestIntervalDays,
+                linkedNotes = notes.map { it.title.ifBlank { "(无标题)" } }
             )
         }
     }
 
+    fun observeArchivedItems(): Flow<List<RecordItemUi>> {
+        return recordRepository.observeArchivedItemOverviews(today = today, zoneId = zoneId)
+            .map { overviews -> overviews.map { it.toUi() }.sortedBy { it.name } }
+    }
+
+    fun setSortMode(mode: RecordSortMode) {
+        sortMode.value = mode
+    }
+
+    fun addItem(
+        name: String,
+        colorKey: String,
+        iconKey: String?,
+        description: String?,
+        reminderThresholdDays: Int?
+    ) {
+        viewModelScope.launch {
+            recordRepository.createItem(
+                name = name,
+                colorKey = colorKey,
+                iconKey = iconKey,
+                description = description?.trim()?.takeIf { it.isNotBlank() },
+                reminderThresholdDays = reminderThresholdDays
+            )
+        }
+    }
+
+    fun updateItem(
+        itemId: String,
+        name: String,
+        colorKey: String,
+        iconKey: String?,
+        description: String?,
+        reminderThresholdDays: Int?
+    ) {
+        viewModelScope.launch {
+            recordRepository.updateItem(
+                itemId = EntityId(itemId),
+                name = name,
+                colorKey = colorKey,
+                iconKey = iconKey,
+                description = description?.trim()?.takeIf { it.isNotBlank() },
+                reminderThresholdDays = reminderThresholdDays
+            )
+        }
+    }
+
+    fun setItemArchived(itemId: String, archived: Boolean) {
+        viewModelScope.launch {
+            recordRepository.setItemArchived(EntityId(itemId), archived = archived)
+        }
+    }
+
     fun recordItem(itemId: String) {
-        val note = "快速记录"
         viewModelScope.launch {
             recordRepository.recordEvent(
                 itemId = EntityId(itemId),
                 occurredAt = Instant.now(),
                 timeZoneId = zoneId.id,
-                note = note
+                note = null
             )
         }
     }
@@ -91,6 +145,21 @@ class RecordsViewModel(
         viewModelScope.launch {
             recordRepository.recordEvent(
                 itemId = EntityId(itemId),
+                occurredAt = occurredDate.atStartOfDay(zoneId).toInstant(),
+                timeZoneId = zoneId.id,
+                note = note?.trim()?.takeIf { it.isNotBlank() }
+            )
+        }
+    }
+
+    fun updateEvent(
+        eventId: String,
+        occurredDate: LocalDate,
+        note: String?
+    ) {
+        viewModelScope.launch {
+            recordRepository.updateEvent(
+                eventId = EntityId(eventId),
                 occurredAt = occurredDate.atStartOfDay(zoneId).toInstant(),
                 timeZoneId = zoneId.id,
                 note = note?.trim()?.takeIf { it.isNotBlank() }
@@ -124,6 +193,10 @@ class RecordsViewModel(
             daysSinceLast = daysSinceLast,
             attentionRequired = attentionRequired,
             colorKey = item.colorKey,
+            iconKey = item.iconKey,
+            description = item.description,
+            reminderThresholdDays = item.reminderThresholdDays,
+            sortOrder = item.sortOrder,
             eventCount = eventCount
         )
     }
@@ -137,14 +210,33 @@ class RecordsViewModel(
     }
 
     companion object {
-        fun factory(recordRepository: RecordRepository): ViewModelProvider.Factory {
+        fun factory(
+            recordRepository: RecordRepository,
+            noteRepository: NoteRepository
+        ): ViewModelProvider.Factory {
             return object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return RecordsViewModel(recordRepository) as T
+                    return RecordsViewModel(recordRepository, noteRepository) as T
                 }
             }
         }
+    }
+}
+
+enum class RecordSortMode(val label: String) {
+    RECENT("最近记录"),
+    NAME("名称"),
+    ADDED("添加顺序")
+}
+
+private fun List<RecordItemUi>.sortedByMode(mode: RecordSortMode): List<RecordItemUi> {
+    return when (mode) {
+        RecordSortMode.RECENT -> sortedWith(
+            compareBy({ it.daysSinceLast ?: Long.MAX_VALUE }, { it.name })
+        )
+        RecordSortMode.NAME -> sortedWith(compareBy { it.name })
+        RecordSortMode.ADDED -> sortedWith(compareBy({ it.sortOrder }, { it.name }))
     }
 }
 
@@ -154,7 +246,8 @@ data class RecordsUiState(
     val headerDate: String,
     val items: List<RecordItemUi> = emptyList(),
     val thisMonthRecordCount: Int = 0,
-    val attentionCount: Int = 0
+    val attentionCount: Int = 0,
+    val sortMode: RecordSortMode = RecordSortMode.RECENT
 )
 
 data class RecordItemUi(
@@ -164,6 +257,10 @@ data class RecordItemUi(
     val daysSinceLast: Long?,
     val attentionRequired: Boolean,
     val colorKey: String?,
+    val iconKey: String? = null,
+    val description: String? = null,
+    val reminderThresholdDays: Int? = null,
+    val sortOrder: Int = 0,
     val eventCount: Int
 )
 
@@ -171,6 +268,14 @@ data class EventRecordUi(
     val id: String,
     val occurredDate: LocalDate,
     val note: String?
+)
+
+data class RecordDetailUi(
+    val events: List<EventRecordUi> = emptyList(),
+    val totalCount: Int = 0,
+    val averageIntervalDays: Double? = null,
+    val longestIntervalDays: Long? = null,
+    val linkedNotes: List<String> = emptyList()
 )
 
 private fun formatHeaderDate(date: LocalDate): String {
