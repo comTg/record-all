@@ -226,6 +226,52 @@ interface RecordDao {
 
     @Query(
         """
+        UPDATE trackable_items
+        SET
+            deleted_at = :deletedAt,
+            updated_at = :deletedAt,
+            version = version + 1,
+            sync_state = :syncState
+        WHERE id = :itemId
+            AND deleted_at IS NULL
+        """
+    )
+    suspend fun softDeleteItem(
+        itemId: String,
+        deletedAt: Instant,
+        syncState: String
+    )
+
+    @Query(
+        """
+        UPDATE event_records
+        SET
+            deleted_at = :deletedAt,
+            updated_at = :deletedAt,
+            version = version + 1,
+            sync_state = :syncState
+        WHERE item_id = :itemId
+            AND deleted_at IS NULL
+        """
+    )
+    suspend fun softDeleteEventsForItem(
+        itemId: String,
+        deletedAt: Instant,
+        syncState: String
+    )
+
+    @Transaction
+    suspend fun softDeleteItemAndEvents(
+        itemId: String,
+        deletedAt: Instant,
+        syncState: String
+    ) {
+        softDeleteItem(itemId = itemId, deletedAt = deletedAt, syncState = syncState)
+        softDeleteEventsForItem(itemId = itemId, deletedAt = deletedAt, syncState = syncState)
+    }
+
+    @Query(
+        """
         UPDATE event_records
         SET
             occurred_at = :occurredAt,

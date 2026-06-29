@@ -179,6 +179,44 @@ internal class FakeRecordDao : RecordDao {
         }
     }
 
+    override suspend fun softDeleteItem(
+        itemId: String,
+        deletedAt: Instant,
+        syncState: String
+    ) {
+        itemsFlow.value = items.map { item ->
+            if (item.id == itemId && item.deletedAt == null) {
+                item.copy(
+                    deletedAt = deletedAt,
+                    updatedAt = deletedAt,
+                    version = item.version + 1,
+                    syncState = syncState
+                )
+            } else {
+                item
+            }
+        }
+    }
+
+    override suspend fun softDeleteEventsForItem(
+        itemId: String,
+        deletedAt: Instant,
+        syncState: String
+    ) {
+        eventsFlow.value = events.map { event ->
+            if (event.itemId == itemId && event.deletedAt == null) {
+                event.copy(
+                    deletedAt = deletedAt,
+                    updatedAt = deletedAt,
+                    version = event.version + 1,
+                    syncState = syncState
+                )
+            } else {
+                event
+            }
+        }
+    }
+
     override suspend fun updateEvent(
         eventId: String,
         occurredAt: Instant,

@@ -1,0 +1,716 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Record All Dialog Redesign Mock</title>
+    <style>
+      :root {
+        --canvas: #f6f1e9;
+        --surface: #ffffff;
+        --surface-subtle: #efe8dc;
+        --ink: #241c16;
+        --ink-secondary: #7a6f64;
+        --ink-tertiary: #a89c8e;
+        --line: #e3dacb;
+        --primary: #de6238;
+        --primary-pressed: #c9512a;
+        --blue: #6e8ca8;
+        --coral: #c9614a;
+        --amber: #c9912e;
+        --violet: #9080a8;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: #e8ded0;
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        letter-spacing: 0;
+      }
+
+      .board {
+        width: 1440px;
+        height: 1040px;
+        margin: 0 auto;
+        padding: 60px 72px;
+        background:
+          linear-gradient(120deg, rgba(222, 98, 56, 0.09), rgba(110, 140, 168, 0.08)),
+          var(--canvas);
+      }
+
+      .title-row {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        margin-bottom: 34px;
+      }
+
+      h1 {
+        margin: 0;
+        color: var(--ink);
+        font-size: 34px;
+        font-weight: 760;
+        line-height: 1.2;
+      }
+
+      .palette {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        color: var(--ink-secondary);
+        font-size: 18px;
+      }
+
+      .swatches {
+        display: flex;
+        gap: 8px;
+      }
+
+      .swatch {
+        width: 22px;
+        height: 22px;
+        border-radius: 999px;
+        border: 1px solid rgba(36, 28, 22, 0.12);
+      }
+
+      .phones {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 54px;
+      }
+
+      .phone-wrap {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 24px;
+        align-items: start;
+      }
+
+      .phone-label {
+        writing-mode: vertical-rl;
+        color: var(--ink-secondary);
+        font-size: 20px;
+        font-weight: 650;
+        letter-spacing: 0;
+        padding-top: 32px;
+      }
+
+      .phone {
+        position: relative;
+        width: 393px;
+        height: 852px;
+        overflow: hidden;
+        border-radius: 46px;
+        background: var(--canvas);
+        box-shadow:
+          0 28px 80px rgba(36, 28, 22, 0.18),
+          0 0 0 10px rgba(36, 28, 22, 0.05);
+      }
+
+      .status {
+        height: 54px;
+        padding: 18px 24px 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        color: var(--ink);
+        font-weight: 760;
+        font-size: 15px;
+      }
+
+      .signals {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        color: var(--ink);
+        font-size: 13px;
+      }
+
+      .battery {
+        width: 28px;
+        height: 14px;
+        border: 2px solid var(--ink);
+        border-radius: 4px;
+        position: relative;
+      }
+
+      .battery::before {
+        content: "";
+        position: absolute;
+        right: 2px;
+        top: 2px;
+        width: 15px;
+        height: 6px;
+        border-radius: 2px;
+        background: var(--ink);
+      }
+
+      .battery::after {
+        content: "";
+        position: absolute;
+        right: -5px;
+        top: 3px;
+        width: 3px;
+        height: 6px;
+        border-radius: 2px;
+        background: var(--ink);
+      }
+
+      .app {
+        height: calc(100% - 54px);
+        display: flex;
+        flex-direction: column;
+      }
+
+      .topbar {
+        padding: 34px 22px 20px;
+        color: var(--ink);
+        font-size: 30px;
+        font-weight: 800;
+      }
+
+      .content {
+        flex: 1;
+        padding: 0 22px;
+      }
+
+      .search {
+        height: 58px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--ink-tertiary);
+        display: flex;
+        align-items: center;
+        padding: 0 18px;
+        font-size: 17px;
+      }
+
+      .card {
+        margin-top: 16px;
+        border-radius: 8px;
+        background: var(--surface);
+        padding: 16px;
+        box-shadow: 0 10px 28px rgba(36, 28, 22, 0.06);
+      }
+
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--primary);
+      }
+
+      .muted {
+        color: var(--ink-secondary);
+      }
+
+      .nav {
+        height: 76px;
+        padding: 10px 18px 14px;
+        background: rgba(255, 255, 255, 0.76);
+        border-top: 1px solid rgba(227, 218, 203, 0.78);
+        display: flex;
+        justify-content: space-between;
+      }
+
+      .nav-item {
+        width: 58px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+        color: var(--ink-secondary);
+        font-size: 12px;
+        font-weight: 650;
+      }
+
+      .nav-icon {
+        width: 28px;
+        height: 24px;
+        border-radius: 7px;
+        background: currentColor;
+        opacity: 0.32;
+      }
+
+      .nav-item.active {
+        color: var(--primary);
+      }
+
+      .scrim {
+        position: absolute;
+        inset: 0;
+        background: rgba(36, 28, 22, 0.46);
+        display: flex;
+        align-items: flex-end;
+        padding: 0 14px 20px;
+      }
+
+      .dialog {
+        width: 100%;
+        max-height: 770px;
+        overflow: hidden;
+        border-radius: 30px;
+        background: var(--surface);
+        box-shadow: 0 24px 70px rgba(36, 28, 22, 0.34);
+      }
+
+      .dialog.compact {
+        max-height: 620px;
+      }
+
+      .dialog-inner {
+        padding: 24px 22px 20px;
+      }
+
+      .dialog-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 18px;
+      }
+
+      .dialog-title {
+        margin: 0;
+        color: var(--ink);
+        font-size: 26px;
+        font-weight: 790;
+        line-height: 1.18;
+      }
+
+      .dialog-subtitle {
+        margin-top: 6px;
+        color: var(--ink-secondary);
+        font-size: 14px;
+        line-height: 1.35;
+      }
+
+      .close {
+        width: 38px;
+        height: 38px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        color: var(--ink-secondary);
+        background: var(--surface-subtle);
+        display: grid;
+        place-items: center;
+        font-size: 22px;
+        line-height: 1;
+      }
+
+      .field-stack {
+        display: grid;
+        gap: 14px;
+      }
+
+      .field {
+        border-radius: 16px;
+        border: 1px solid var(--line);
+        background: #fffdf9;
+        padding: 12px 14px;
+      }
+
+      .field.focused {
+        border-color: rgba(222, 98, 56, 0.76);
+        box-shadow: 0 0 0 3px rgba(222, 98, 56, 0.12);
+      }
+
+      .field-label {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 6px;
+        color: var(--ink-secondary);
+        font-size: 13px;
+        font-weight: 720;
+      }
+
+      .field-value {
+        min-height: 28px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        color: var(--ink);
+        font-size: 17px;
+        font-weight: 650;
+      }
+
+      .placeholder {
+        color: var(--ink-tertiary);
+        font-weight: 520;
+      }
+
+      .date-field {
+        display: grid;
+        grid-template-columns: 36px 1fr auto;
+        gap: 12px;
+        align-items: center;
+      }
+
+      .icon-tile {
+        width: 36px;
+        height: 36px;
+        border-radius: 12px;
+        background: rgba(222, 98, 56, 0.12);
+        color: var(--primary);
+        display: grid;
+        place-items: center;
+        font-size: 18px;
+        font-weight: 760;
+      }
+
+      .chevron {
+        color: var(--ink-tertiary);
+        font-size: 20px;
+      }
+
+      .textarea {
+        height: 138px;
+        align-items: flex-start;
+        line-height: 1.5;
+      }
+
+      .textarea.large {
+        height: 182px;
+      }
+
+      .cursor {
+        display: inline-block;
+        width: 2px;
+        height: 22px;
+        border-radius: 2px;
+        background: var(--primary);
+      }
+
+      .section-label {
+        margin: 6px 0 8px;
+        color: var(--ink-secondary);
+        font-size: 13px;
+        font-weight: 720;
+      }
+
+      .select-row {
+        min-height: 50px;
+        border-radius: 16px;
+        border: 1px solid var(--line);
+        background: var(--surface-subtle);
+        padding: 0 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        color: var(--ink);
+        font-size: 16px;
+        font-weight: 650;
+      }
+
+      .pin-row {
+        margin-top: 6px;
+        border-radius: 18px;
+        background: rgba(239, 232, 220, 0.72);
+        padding: 13px 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .pin-text {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: var(--ink);
+        font-size: 16px;
+        font-weight: 700;
+      }
+
+      .pin-icon {
+        width: 30px;
+        height: 30px;
+        border-radius: 10px;
+        background: rgba(201, 145, 46, 0.14);
+        color: var(--amber);
+        display: grid;
+        place-items: center;
+      }
+
+      .switch {
+        width: 50px;
+        height: 30px;
+        border-radius: 999px;
+        background: rgba(227, 218, 203, 0.92);
+        padding: 3px;
+      }
+
+      .switch.on {
+        background: rgba(222, 98, 56, 0.26);
+      }
+
+      .thumb {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: var(--surface);
+        box-shadow: 0 2px 8px rgba(36, 28, 22, 0.18);
+      }
+
+      .switch.on .thumb {
+        margin-left: 20px;
+        background: var(--primary);
+      }
+
+      .actions {
+        display: grid;
+        grid-template-columns: 1fr 1.32fr;
+        gap: 12px;
+        margin-top: 22px;
+      }
+
+      .button {
+        height: 50px;
+        border: 0;
+        border-radius: 16px;
+        font-size: 16px;
+        font-weight: 760;
+      }
+
+      .button.secondary {
+        background: var(--surface-subtle);
+        color: var(--ink-secondary);
+      }
+
+      .button.primary {
+        background: var(--primary);
+        color: var(--surface);
+        box-shadow: 0 10px 22px rgba(222, 98, 56, 0.26);
+      }
+
+      .button.primary:active {
+        background: var(--primary-pressed);
+      }
+
+      .note-list {
+        display: grid;
+        gap: 12px;
+      }
+
+      .note-item {
+        border-radius: 8px;
+        background: var(--surface);
+        padding: 14px;
+        border: 1px solid rgba(227, 218, 203, 0.8);
+      }
+
+      .note-title {
+        margin-bottom: 6px;
+        color: var(--ink);
+        font-weight: 760;
+      }
+
+      .fab {
+        position: absolute;
+        right: 20px;
+        bottom: 88px;
+        width: 58px;
+        height: 58px;
+        border-radius: 22px;
+        background: var(--primary);
+        color: var(--surface);
+        display: grid;
+        place-items: center;
+        font-size: 34px;
+        box-shadow: 0 18px 32px rgba(222, 98, 56, 0.34);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="board">
+      <div class="title-row">
+        <h1>弹窗美化方向：温暖、轻量、可快速录入</h1>
+        <div class="palette">
+          <span>沿用当前项目调色板</span>
+          <div class="swatches">
+            <span class="swatch" style="background:#f6f1e9"></span>
+            <span class="swatch" style="background:#de6238"></span>
+            <span class="swatch" style="background:#6e8ca8"></span>
+            <span class="swatch" style="background:#c9912e"></span>
+            <span class="swatch" style="background:#9080a8"></span>
+          </div>
+        </div>
+      </div>
+
+      <section class="phones">
+        <div class="phone-wrap">
+          <div class="phone-label">记录数据弹窗</div>
+          <div class="phone">
+            <div class="status">
+              <span>18:13</span>
+              <div class="signals">
+                <span>5G</span>
+                <span>Wi-Fi</span>
+                <span class="battery"></span>
+              </div>
+            </div>
+            <div class="app">
+              <div class="topbar">记录</div>
+              <div class="content">
+                <div class="search">搜索记录事项</div>
+                <div class="card">
+                  <div class="row">
+                    <span class="dot"></span>
+                    <div>
+                      <div style="font-weight:760">网球训练</div>
+                      <div class="muted" style="font-size:13px;margin-top:4px">上次 6月3日 · 21 天前</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="row">
+                    <span class="dot" style="background:var(--blue)"></span>
+                    <div>
+                      <div style="font-weight:760">理发</div>
+                      <div class="muted" style="font-size:13px;margin-top:4px">上次 5月3日 · 有备注</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="nav">
+                <div class="nav-item active"><span class="nav-icon"></span><span>记录</span></div>
+                <div class="nav-item"><span class="nav-icon"></span><span>日历</span></div>
+                <div class="nav-item"><span class="nav-icon"></span><span>统计</span></div>
+                <div class="nav-item"><span class="nav-icon"></span><span>笔记</span></div>
+              </div>
+            </div>
+            <div class="fab">+</div>
+            <div class="scrim">
+              <div class="dialog compact">
+                <div class="dialog-inner">
+                  <div class="dialog-header">
+                    <div>
+                      <h2 class="dialog-title">记录网球训练</h2>
+                      <div class="dialog-subtitle">今天发生过，就在这里留一笔。</div>
+                    </div>
+                    <div class="close">×</div>
+                  </div>
+                  <div class="field-stack">
+                    <div class="field">
+                      <div class="date-field">
+                        <div class="icon-tile">日</div>
+                        <div>
+                          <div class="field-label">日期</div>
+                          <div class="field-value">2026年6月24日</div>
+                        </div>
+                        <div class="chevron">›</div>
+                      </div>
+                    </div>
+                    <div class="field focused">
+                      <div class="field-label">备注</div>
+                      <div class="field-value textarea">
+                        <span><span class="cursor"></span></span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="actions">
+                    <button class="button secondary">取消</button>
+                    <button class="button primary">保存记录</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="phone-wrap">
+          <div class="phone-label">记录笔记弹窗</div>
+          <div class="phone">
+            <div class="status">
+              <span>18:13</span>
+              <div class="signals">
+                <span>5G</span>
+                <span>Wi-Fi</span>
+                <span class="battery"></span>
+              </div>
+            </div>
+            <div class="app">
+              <div class="topbar">笔记</div>
+              <div class="content">
+                <div class="search">搜索笔记</div>
+                <div class="note-list" style="margin-top:16px">
+                  <div class="note-item">
+                    <div class="note-title">球拍线磅数</div>
+                    <div class="muted" style="font-size:13px;line-height:1.45">下次试试 48 磅，晚上场地更舒服。</div>
+                  </div>
+                  <div class="note-item">
+                    <div class="note-title">体检复查</div>
+                    <div class="muted" style="font-size:13px;line-height:1.45">记得带上去年报告。</div>
+                  </div>
+                </div>
+              </div>
+              <div class="nav">
+                <div class="nav-item"><span class="nav-icon"></span><span>记录</span></div>
+                <div class="nav-item"><span class="nav-icon"></span><span>日历</span></div>
+                <div class="nav-item"><span class="nav-icon"></span><span>统计</span></div>
+                <div class="nav-item active"><span class="nav-icon"></span><span>笔记</span></div>
+              </div>
+            </div>
+            <div class="fab">+</div>
+            <div class="scrim">
+              <div class="dialog">
+                <div class="dialog-inner">
+                  <div class="dialog-header">
+                    <div>
+                      <h2 class="dialog-title">新建笔记</h2>
+                      <div class="dialog-subtitle">写下标题、正文，再决定是否关联事项。</div>
+                    </div>
+                    <div class="close">×</div>
+                  </div>
+                  <div class="field-stack">
+                    <div class="field">
+                      <div class="field-label">标题</div>
+                      <div class="field-value placeholder">输入标题</div>
+                    </div>
+                    <div class="field focused">
+                      <div class="field-label">正文</div>
+                      <div class="field-value textarea large">
+                        <span><span class="cursor"></span></span>
+                      </div>
+                    </div>
+                    <div>
+                      <div class="section-label">关联事项</div>
+                      <div class="select-row">
+                        <span>无关联</span>
+                        <span class="chevron">›</span>
+                      </div>
+                    </div>
+                    <div class="pin-row">
+                      <div class="pin-text">
+                        <span class="pin-icon">置</span>
+                        <span>置顶</span>
+                      </div>
+                      <div class="switch on"><div class="thumb"></div></div>
+                    </div>
+                  </div>
+                  <div class="actions">
+                    <button class="button secondary">取消</button>
+                    <button class="button primary">保存笔记</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
