@@ -54,6 +54,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vetoer.recordall.core.data.NoteRepository
 import com.vetoer.recordall.core.data.RecordRepository
+import com.vetoer.recordall.core.ui.component.RecordDialog
+import com.vetoer.recordall.core.ui.component.RecordDialogIconTile
+import com.vetoer.recordall.core.ui.component.RecordDialogSectionLabel
+import com.vetoer.recordall.core.ui.component.RecordDialogSelectButton
+import com.vetoer.recordall.core.ui.component.RecordDialogSwitchRow
+import com.vetoer.recordall.core.ui.component.RecordDialogTextField
 import com.vetoer.recordall.core.ui.theme.LocalRecordColors
 
 private sealed interface NoteEditorTarget {
@@ -86,7 +92,7 @@ fun NotesRoute(
         val editing = (target as? NoteEditorTarget.Edit)?.note
         NoteEditorDialog(
             title = if (editing == null) "新建笔记" else "编辑笔记",
-            confirmLabel = "保存",
+            confirmLabel = if (editing == null) "保存笔记" else "保存修改",
             linkableItems = uiState.linkableItems,
             initialTitle = editing?.title.orEmpty(),
             initialBody = editing?.body.orEmpty(),
@@ -313,41 +319,38 @@ private fun NoteEditorDialog(
     val linkedName = linkableItems.firstOrNull { it.id == linkedItemId }?.name ?: "无关联"
     val canSave = noteTitle.isNotBlank() || body.isNotBlank()
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(text = title) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                OutlinedTextField(
-                    value = noteTitle,
-                    onValueChange = { noteTitle = it },
-                    label = { Text(text = "标题") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = body,
-                    onValueChange = { body = it },
-                    label = { Text(text = "正文") },
-                    minLines = 4,
-                    modifier = Modifier.fillMaxWidth()
-                )
+    RecordDialog(
+        title = title,
+        confirmLabel = confirmLabel,
+        confirmEnabled = canSave,
+        onDismiss = onDismiss,
+        onConfirm = { onConfirm(noteTitle, body, linkedItemId, pinned) }
+    ) {
+        Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            RecordDialogTextField(
+                value = noteTitle,
+                onValueChange = { noteTitle = it },
+                label = "标题",
+                placeholder = "输入标题",
+                singleLine = true
+            )
+            RecordDialogTextField(
+                value = body,
+                onValueChange = { body = it },
+                label = "正文",
+                minLines = 6
+            )
 
-                Text(
-                    text = "关联事项",
-                    color = LocalRecordColors.current.InkSecondary,
-                    style = MaterialTheme.typography.labelMedium
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                RecordDialogSectionLabel(text = "关联事项")
                 Box {
-                    OutlinedButton(
-                        onClick = { linkMenuExpanded = true },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(text = linkedName)
-                    }
+                    RecordDialogSelectButton(
+                        value = linkedName,
+                        onClick = { linkMenuExpanded = true }
+                    )
                     DropdownMenu(
                         expanded = linkMenuExpanded,
                         onDismissRequest = { linkMenuExpanded = false }
@@ -370,30 +373,18 @@ private fun NoteEditorDialog(
                         }
                     }
                 }
+            }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "置顶",
-                        color = LocalRecordColors.current.InkPrimary,
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Switch(checked = pinned, onCheckedChange = { pinned = it })
+            RecordDialogSwitchRow(
+                label = "置顶",
+                checked = pinned,
+                onCheckedChange = { pinned = it },
+                leadingContent = {
+                    RecordDialogIconTile(text = "置")
                 }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = canSave,
-                onClick = { onConfirm(noteTitle, body, linkedItemId, pinned) }
-            ) {
-                Text(text = confirmLabel)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(text = "取消") }
+            )
         }
-    )
+    }
 }
 
 @Composable

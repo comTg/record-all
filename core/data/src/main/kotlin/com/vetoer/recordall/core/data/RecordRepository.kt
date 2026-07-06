@@ -53,6 +53,8 @@ interface RecordRepository {
 
     suspend fun setItemArchived(itemId: EntityId, archived: Boolean)
 
+    suspend fun deleteItem(itemId: EntityId)
+
     suspend fun recordEvent(
         itemId: EntityId,
         occurredAt: Instant,

@@ -178,6 +178,34 @@ class OfflineFirstRecordRepositoryTest {
     }
 
     @Test
+    fun deleteItemSoftDeletesItemAndEvents() = runTest {
+        val dao = FakeRecordDao()
+        val repository = OfflineFirstRecordRepository(
+            recordDao = dao,
+            clock = clock,
+            idGenerator = { "item-1" }
+        )
+        val today = LocalDate.of(2026, 6, 9)
+        val zone = ZoneId.of("America/Los_Angeles")
+        repository.createItem(name = "理发", colorKey = "coral")
+        repository.recordEvent(
+            itemId = EntityId("item-1"),
+            occurredAt = Instant.parse("2026-06-01T10:00:00Z"),
+            timeZoneId = "America/Los_Angeles",
+            note = null
+        )
+
+        repository.deleteItem(EntityId("item-1"))
+
+        assertNotNull(dao.items.single().deletedAt)
+        assertEquals("PENDING_DELETE", dao.items.single().syncState)
+        assertNotNull(dao.events.single().deletedAt)
+        assertEquals("PENDING_DELETE", dao.events.single().syncState)
+        assertTrue(repository.observeItemOverviews(today, zone).first().isEmpty())
+        assertTrue(repository.observeEventsForItem(EntityId("item-1")).first().isEmpty())
+    }
+
+    @Test
     fun updateEventModifiesOccurredAtAndNote() = runTest {
         val dao = FakeRecordDao()
         val repository = OfflineFirstRecordRepository(

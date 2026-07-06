@@ -131,6 +131,14 @@ class OfflineFirstRecordRepository(
         )
     }
 
+    override suspend fun deleteItem(itemId: EntityId) {
+        recordDao.softDeleteItemAndEvents(
+            itemId = itemId.value,
+            deletedAt = clock.instant(),
+            syncState = SyncState.PENDING_DELETE.name
+        )
+    }
+
     override suspend fun recordEvent(
         itemId: EntityId,
         occurredAt: Instant,

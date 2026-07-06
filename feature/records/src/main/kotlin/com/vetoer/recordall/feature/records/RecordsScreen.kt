@@ -1,5 +1,6 @@
 package com.vetoer.recordall.feature.records
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -29,9 +30,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
@@ -49,11 +51,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,6 +79,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vetoer.recordall.core.data.NoteRepository
 import com.vetoer.recordall.core.data.RecordRepository
 import com.vetoer.recordall.core.ui.component.ItemOverviewRow
+import com.vetoer.recordall.core.ui.component.RecordDialog
+import com.vetoer.recordall.core.ui.component.RecordDialogIconTile
+import com.vetoer.recordall.core.ui.component.RecordDialogSectionLabel
+import com.vetoer.recordall.core.ui.component.RecordDialogSelectButton
+import com.vetoer.recordall.core.ui.component.RecordDialogSwitchRow
+import com.vetoer.recordall.core.ui.component.RecordDialogTextField
 import com.vetoer.recordall.core.ui.theme.LocalRecordColors
 import com.vetoer.recordall.core.ui.theme.RecordAllTheme
 import kotlinx.coroutines.launch
@@ -111,6 +122,8 @@ fun RecordsRoute(
     var showQuickRecordDialog by remember { mutableStateOf(false) }
     var eventEditorTarget by remember { mutableStateOf<EventEditorTarget?>(null) }
     var eventPendingDelete by remember { mutableStateOf<EventRecordUi?>(null) }
+    var itemPendingDelete by remember { mutableStateOf<RecordItemUi?>(null) }
+    var itemDeleteResetRequest by remember { mutableStateOf(0) }
 
     fun showRecordFeedback(item: RecordItemUi, occurredDate: LocalDate = uiState.today) {
         scope.launch {
@@ -174,6 +187,8 @@ fun RecordsRoute(
                     viewModel.recordItem(item.id)
                     showRecordFeedback(item)
                 },
+                onDeleteItem = { item -> itemPendingDelete = item },
+                itemDeleteResetRequest = itemDeleteResetRequest,
                 modifier = modifier
             )
         }
@@ -183,7 +198,7 @@ fun RecordsRoute(
         val editing = (target as? ItemEditorTarget.Edit)?.item
         ItemEditorDialog(
             title = if (editing == null) "新增事项" else "编辑事项",
-            confirmLabel = "保存",
+            confirmLabel = if (editing == null) "保存事项" else "保存修改",
             initialName = editing?.name.orEmpty(),
             initialColorKey = editing?.colorKey ?: AccentColorChoices.first(),
             initialIconKey = editing?.iconKey,
@@ -223,6 +238,7 @@ fun RecordsRoute(
         val editingEvent = (target as? EventEditorTarget.Edit)?.event
         EventEditorDialog(
             title = if (editingEvent == null) "记录 ${item.name}" else "编辑记录",
+            confirmLabel = if (editingEvent == null) "保存记录" else "保存修改",
             initialDate = editingEvent?.occurredDate ?: uiState.today,
             initialNote = editingEvent?.note.orEmpty(),
             onDismiss = { eventEditorTarget = null },
@@ -254,6 +270,23 @@ fun RecordsRoute(
             }
         )
     }
+
+    itemPendingDelete?.let { item ->
+        ConfirmDeleteItemDialog(
+            item = item,
+            onDismiss = {
+                itemPendingDelete = null
+                itemDeleteResetRequest += 1
+            },
+            onConfirm = {
+                itemPendingDelete = null
+                viewModel.deleteItem(item.id)
+                scope.launch {
+                    snackbarHostState.showSnackbar("已删除 ${item.name}")
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -267,6 +300,8 @@ fun RecordsScreen(
     onOpenArchived: () -> Unit,
     onSortModeChange: (RecordSortMode) -> Unit,
     onRecordItem: (RecordItemUi) -> Unit,
+    onDeleteItem: (RecordItemUi) -> Unit,
+    itemDeleteResetRequest: Int,
     modifier: Modifier = Modifier
 ) {
     var searchQuery by remember { mutableStateOf("") }
@@ -368,15 +403,12 @@ fun RecordsScreen(
 
                 else -> {
                     items(filteredItems, key = { it.id }) { item ->
-                        ItemOverviewRow(
-                            name = item.name,
-                            lastSummary = item.lastSummary,
-                            daysSinceLast = item.daysSinceLast,
-                            attentionRequired = item.attentionRequired,
-                            accentColor = colorForKey(item.colorKey),
-                            icon = iconForKey(item.iconKey),
-                            onClick = { onOpenItem(item.id) },
-                            onQuickRecord = { onRecordItem(item) }
+                        DismissibleItemOverviewRow(
+                            item = item,
+                            onOpenItem = onOpenItem,
+                            onRecordItem = onRecordItem,
+                            onDeleteItem = onDeleteItem,
+                            resetRequest = itemDeleteResetRequest
                         )
                     }
                 }
@@ -461,6 +493,8 @@ private fun RecordDetailScreen(
     val events = detail.events
     val averageInterval = detail.averageIntervalDays
     val longestInterval = detail.longestIntervalDays
+
+    BackHandler(onBack = onBack)
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -623,6 +657,73 @@ private fun RecordDetailScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DismissibleItemOverviewRow(
+    item: RecordItemUi,
+    onOpenItem: (String) -> Unit,
+    onRecordItem: (RecordItemUi) -> Unit,
+    onDeleteItem: (RecordItemUi) -> Unit,
+    resetRequest: Int,
+    modifier: Modifier = Modifier
+) {
+    val dismissState = rememberSwipeToDismissBoxState()
+
+    LaunchedEffect(dismissState.currentValue) {
+        if (dismissState.currentValue != SwipeToDismissBoxValue.Settled) {
+            onDeleteItem(item)
+        }
+    }
+
+    LaunchedEffect(resetRequest) {
+        if (resetRequest > 0 && dismissState.currentValue != SwipeToDismissBoxValue.Settled) {
+            dismissState.reset()
+        }
+    }
+
+    SwipeToDismissBox(
+        state = dismissState,
+        modifier = modifier.fillMaxWidth(),
+        backgroundContent = {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(LocalRecordColors.current.AccentCoral.copy(alpha = 0.18f))
+                    .padding(horizontal = 18.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Filled.Delete,
+                        contentDescription = null,
+                        tint = LocalRecordColors.current.AccentCoral,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "删除",
+                        color = LocalRecordColors.current.AccentCoral,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+    ) {
+        ItemOverviewRow(
+            name = item.name,
+            lastSummary = item.lastSummary,
+            daysSinceLast = item.daysSinceLast,
+            attentionRequired = item.attentionRequired,
+            accentColor = colorForKey(item.colorKey),
+            icon = iconForKey(item.iconKey),
+            onClick = { onOpenItem(item.id) },
+            onQuickRecord = { onRecordItem(item) }
+        )
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun EventTimelineRow(
@@ -711,7 +812,7 @@ private fun SortMenu(
     Box {
         TextButton(onClick = { expanded = true }) {
             Icon(
-                imageVector = Icons.Filled.Sort,
+                imageVector = Icons.AutoMirrored.Filled.Sort,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp)
             )
@@ -736,6 +837,7 @@ private fun SortMenu(
 @Composable
 private fun EventEditorDialog(
     title: String,
+    confirmLabel: String,
     initialDate: LocalDate,
     initialNote: String,
     onDismiss: () -> Unit,
@@ -769,40 +871,27 @@ private fun EventEditorDialog(
         }
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(text = title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "日期",
-                    color = LocalRecordColors.current.InkSecondary,
-                    style = MaterialTheme.typography.labelMedium
-                )
-                OutlinedButton(
-                    onClick = { showDatePicker = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(text = formatFullDate(selectedDate))
-                }
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    label = { Text(text = "备注") },
-                    minLines = 3,
-                    modifier = Modifier.fillMaxWidth()
-                )
+    RecordDialog(
+        title = title,
+        confirmLabel = confirmLabel,
+        onDismiss = onDismiss,
+        onConfirm = { onConfirm(selectedDate, note) }
+    ) {
+        RecordDialogSelectButton(
+            value = formatFullDate(selectedDate),
+            label = "日期",
+            onClick = { showDatePicker = true },
+            leadingContent = {
+                RecordDialogIconTile(text = "日")
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(selectedDate, note) }) {
-                Text(text = "保存")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(text = "取消") }
-        }
-    )
+        )
+        RecordDialogTextField(
+            value = note,
+            onValueChange = { note = it },
+            label = "备注",
+            minLines = 4
+        )
+    }
 }
 
 @Composable
@@ -817,6 +906,29 @@ private fun ConfirmDeleteEventDialog(
         text = {
             Text(
                 text = "删除 ${formatFullDate(event.occurredDate)} 的记录后，统计会同步更新。"
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text(text = "删除") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(text = "取消") }
+        }
+    )
+}
+
+@Composable
+private fun ConfirmDeleteItemDialog(
+    item: RecordItemUi,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = "删除事项") },
+        text = {
+            Text(
+                text = "删除「${item.name}」后，相关历史记录和统计会同步更新。"
             )
         },
         confirmButton = {
@@ -908,27 +1020,35 @@ private fun ItemEditorDialog(
     val reminderDays = reminderDaysText.trim().toIntOrNull()
     val reminderValid = !reminderEnabled || (reminderDays != null && reminderDays > 0)
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(text = title) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(text = "事项名称") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+    RecordDialog(
+        title = title,
+        confirmLabel = confirmLabel,
+        confirmEnabled = trimmedName.isNotBlank() && reminderValid,
+        onDismiss = onDismiss,
+        onConfirm = {
+            onConfirm(
+                trimmedName,
+                selectedColorKey,
+                selectedIconKey,
+                description,
+                if (reminderEnabled) reminderDays else null
+            )
+        }
+    ) {
+        Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            RecordDialogTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = "事项名称",
+                placeholder = "例如：更换滤芯",
+                singleLine = true
+            )
 
-                Text(
-                    text = "颜色",
-                    color = LocalRecordColors.current.InkSecondary,
-                    style = MaterialTheme.typography.labelMedium
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                RecordDialogSectionLabel(text = "颜色")
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     AccentColorChoices.forEach { colorKey ->
                         val selected = colorKey == selectedColorKey
@@ -952,12 +1072,10 @@ private fun ItemEditorDialog(
                         )
                     }
                 }
+            }
 
-                Text(
-                    text = "图标",
-                    color = LocalRecordColors.current.InkSecondary,
-                    style = MaterialTheme.typography.labelMedium
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                RecordDialogSectionLabel(text = "图标")
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -976,65 +1094,46 @@ private fun ItemEditorDialog(
                         )
                     }
                 }
+            }
 
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = { description = it },
-                    label = { Text(text = "描述(可选)") },
-                    minLines = 2,
-                    modifier = Modifier.fillMaxWidth()
-                )
+            RecordDialogTextField(
+                value = description,
+                onValueChange = { description = it },
+                label = "描述（可选）",
+                placeholder = "补充这个事项的说明",
+                minLines = 3
+            )
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "提醒",
-                        color = LocalRecordColors.current.InkPrimary,
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Switch(
-                        checked = reminderEnabled,
-                        onCheckedChange = { reminderEnabled = it }
-                    )
+            RecordDialogSwitchRow(
+                label = "未记录提醒",
+                checked = reminderEnabled,
+                onCheckedChange = { reminderEnabled = it },
+                leadingContent = {
+                    RecordDialogIconTile(text = "醒")
                 }
-                if (reminderEnabled) {
-                    OutlinedTextField(
-                        value = reminderDaysText,
-                        onValueChange = { reminderDaysText = it.filter(Char::isDigit) },
-                        label = { Text(text = "超过多少天未记录时提醒") },
-                        singleLine = true,
-                        isError = !reminderValid,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        supportingText = {
-                            if (!reminderValid) {
-                                Text(text = "请输入大于 0 的天数")
+            )
+            if (reminderEnabled) {
+                RecordDialogTextField(
+                    value = reminderDaysText,
+                    onValueChange = { reminderDaysText = it.filter(Char::isDigit) },
+                    label = "未记录天数",
+                    placeholder = "例如：30",
+                    singleLine = true,
+                    isError = !reminderValid,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    supportingText = {
+                        Text(
+                            text = if (reminderValid) {
+                                "超过该天数未记录时提醒"
+                            } else {
+                                "请输入大于 0 的天数"
                             }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+                        )
+                    }
+                )
             }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = trimmedName.isNotBlank() && reminderValid,
-                onClick = {
-                    onConfirm(
-                        trimmedName,
-                        selectedColorKey,
-                        selectedIconKey,
-                        description,
-                        if (reminderEnabled) reminderDays else null
-                    )
-                }
-            ) {
-                Text(text = confirmLabel)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(text = "取消") }
         }
-    )
+    }
 }
 
 @Composable
@@ -1188,7 +1287,9 @@ private fun RecordsScreenPreview() {
             onOpenItem = {},
             onOpenArchived = {},
             onSortModeChange = {},
-            onRecordItem = {}
+            onRecordItem = {},
+            onDeleteItem = {},
+            itemDeleteResetRequest = 0
         )
     }
 }

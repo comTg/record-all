@@ -133,6 +133,12 @@ class RecordsViewModel(
         }
     }
 
+    fun deleteItem(itemId: String) {
+        viewModelScope.launch {
+            recordRepository.deleteItem(EntityId(itemId))
+        }
+    }
+
     fun recordItem(itemId: String) {
         viewModelScope.launch {
             recordRepository.recordEvent(
