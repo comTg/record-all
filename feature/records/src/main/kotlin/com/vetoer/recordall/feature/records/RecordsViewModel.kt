@@ -5,15 +5,18 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.vetoer.recordall.core.data.NoteRepository
 import com.vetoer.recordall.core.data.RecordRepository
+import com.vetoer.recordall.core.data.time.currentDateFlow
 import com.vetoer.recordall.core.domain.stats.IntervalStatsCalculator
 import com.vetoer.recordall.core.model.EntityId
 import com.vetoer.recordall.core.model.EventRecord
 import com.vetoer.recordall.core.model.ItemOverview
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -29,22 +32,26 @@ class RecordsViewModel(
     private val noteRepository: NoteRepository
 ) : ViewModel() {
     private val zoneId: ZoneId = ZoneId.systemDefault()
-    private val today: LocalDate = LocalDate.now(zoneId)
-    private val currentMonth: YearMonth = YearMonth.from(today)
     private val sortMode = MutableStateFlow(RecordSortMode.RECENT)
+    private val todayFlow: Flow<LocalDate> = currentDateFlow(zoneId)
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<RecordsUiState> = combine(
-        recordRepository.observeItemOverviews(today = today, zoneId = zoneId),
-        recordRepository.observeMonthEventCount(month = currentMonth, zoneId = zoneId),
+        todayFlow.flatMapLatest { day ->
+            combine(
+                recordRepository.observeItemOverviews(today = day, zoneId = zoneId),
+                recordRepository.observeMonthEventCount(month = YearMonth.from(day), zoneId = zoneId)
+            ) { overviews, monthCount -> DayOverview(day, overviews, monthCount) }
+        },
         sortMode
-    ) { overviews, monthCount, mode ->
+    ) { dayOverview, mode ->
         RecordsUiState(
             isLoading = false,
-            today = today,
-            headerDate = formatHeaderDate(today),
-            items = overviews.map { it.toUi() }.sortedByMode(mode),
-            thisMonthRecordCount = monthCount,
-            attentionCount = overviews.count { it.attentionRequired },
+            today = dayOverview.day,
+            headerDate = formatHeaderDate(dayOverview.day),
+            items = dayOverview.overviews.map { it.toUi() }.sortedByMode(mode),
+            thisMonthRecordCount = dayOverview.monthCount,
+            attentionCount = dayOverview.overviews.count { it.attentionRequired },
             sortMode = mode
         )
     }.stateIn(
@@ -52,8 +59,8 @@ class RecordsViewModel(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = RecordsUiState(
             isLoading = true,
-            today = today,
-            headerDate = formatHeaderDate(today)
+            today = LocalDate.now(zoneId),
+            headerDate = formatHeaderDate(LocalDate.now(zoneId))
         )
     )
 
@@ -74,7 +81,7 @@ class RecordsViewModel(
     }
 
     fun observeArchivedItems(): Flow<List<RecordItemUi>> {
-        return recordRepository.observeArchivedItemOverviews(today = today, zoneId = zoneId)
+        return recordRepository.observeArchivedItemOverviews(today = LocalDate.now(zoneId), zoneId = zoneId)
             .map { overviews -> overviews.map { it.toUi() }.sortedBy { it.name } }
     }
 
@@ -223,6 +230,12 @@ class RecordsViewModel(
         }
     }
 }
+
+private data class DayOverview(
+    val day: LocalDate,
+    val overviews: List<ItemOverview>,
+    val monthCount: Int
+)
 
 enum class RecordSortMode(val label: String) {
     RECENT("最近记录"),

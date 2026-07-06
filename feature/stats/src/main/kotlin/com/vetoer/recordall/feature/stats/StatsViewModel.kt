@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.vetoer.recordall.core.data.RecordRepository
+import com.vetoer.recordall.core.data.time.currentDateFlow
 import com.vetoer.recordall.core.domain.stats.IntervalStatsCalculator
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -17,12 +19,13 @@ class StatsViewModel(
     private val recordRepository: RecordRepository
 ) : ViewModel() {
     private val zoneId: ZoneId = ZoneId.systemDefault()
-    private val today: LocalDate = LocalDate.now(zoneId)
+    private val todayFlow: Flow<LocalDate> = currentDateFlow(zoneId)
 
     val uiState: StateFlow<StatsUiState> = combine(
         recordRepository.observeAllEvents(),
-        recordRepository.observeItemOverviews(today = today, zoneId = zoneId)
-    ) { events, overviews ->
+        recordRepository.observeItemOverviews(today = LocalDate.now(zoneId), zoneId = zoneId),
+        todayFlow
+    ) { events, overviews, today ->
         val eventsByItem = events.groupBy { it.itemId.value }
         val itemStats = overviews.map { overview ->
             val itemEvents = eventsByItem[overview.item.id.value].orEmpty()

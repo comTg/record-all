@@ -1,8 +1,9 @@
 package com.vetoer.recordall.core.domain.stats
 
 import com.vetoer.recordall.core.model.EventRecord
-import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 data class IntervalStats(
     val totalCount: Int,
@@ -26,11 +27,15 @@ object IntervalStatsCalculator {
             )
         }
 
-        val intervals = activeEvents
-            .zipWithNext()
-            .map { (previous, next) ->
-                Duration.between(previous.occurredAt, next.occurredAt).toDays()
-            }
+        // 间隔按“日历日”计算,并以每条事件自身存储的时区判定它发生在哪一天,
+        // 与首页“距今天数”(core:data mapper)口径一致:相邻事件即使只隔几小时,
+        // 只要跨过零点也算 1 天,而不是按经过的 24 小时块取整。
+        val occurredDates = activeEvents
+            .map { it.occurredAt.atZone(it.zoneId()).toLocalDate() }
+            .sorted()
+        val intervals = occurredDates.zipWithNext { previous, next ->
+            ChronoUnit.DAYS.between(previous, next)
+        }
 
         return IntervalStats(
             totalCount = activeEvents.size,
@@ -39,4 +44,7 @@ object IntervalStatsCalculator {
             longestIntervalDays = intervals.maxOrNull()
         )
     }
+
+    private fun EventRecord.zoneId(): ZoneId =
+        runCatching { ZoneId.of(timeZoneId) }.getOrDefault(ZoneId.systemDefault())
 }

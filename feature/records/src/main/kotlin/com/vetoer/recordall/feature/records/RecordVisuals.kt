@@ -12,27 +12,16 @@ import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.SportsTennis
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.vetoer.recordall.core.ui.theme.RecordAllColors
+import com.vetoer.recordall.core.ui.theme.accentColorForKey
 
-internal data class AccentColorChoice(
-    val key: String,
-    val color: Color
-)
+/** 事项可选强调色的 key 列表;实际展示颜色由主题感知的 [accentColorForKey] 解析。 */
+internal val AccentColorChoices = listOf("leaf", "blue", "coral", "amber", "violet")
 
-internal val AccentColorChoices = listOf(
-    AccentColorChoice("leaf", RecordAllColors.AccentPrimary),
-    AccentColorChoice("blue", RecordAllColors.AccentBlue),
-    AccentColorChoice("coral", RecordAllColors.AccentCoral),
-    AccentColorChoice("amber", RecordAllColors.AccentAmber),
-    AccentColorChoice("violet", RecordAllColors.AccentViolet)
-)
-
-internal fun colorForKey(colorKey: String?): Color {
-    return AccentColorChoices.firstOrNull { it.key == colorKey }?.color
-        ?: RecordAllColors.AccentPrimary
-}
+@Composable
+internal fun colorForKey(colorKey: String?): Color = accentColorForKey(colorKey)
 
 internal data class IconChoice(
     val key: String,

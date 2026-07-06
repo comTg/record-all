@@ -185,7 +185,7 @@ fun RecordsRoute(
             title = if (editing == null) "新增事项" else "编辑事项",
             confirmLabel = "保存",
             initialName = editing?.name.orEmpty(),
-            initialColorKey = editing?.colorKey ?: AccentColorChoices.first().key,
+            initialColorKey = editing?.colorKey ?: AccentColorChoices.first(),
             initialIconKey = editing?.iconKey,
             initialDescription = editing?.description.orEmpty(),
             initialReminderDays = editing?.reminderThresholdDays,
@@ -930,13 +930,13 @@ private fun ItemEditorDialog(
                     style = MaterialTheme.typography.labelMedium
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    AccentColorChoices.forEach { choice ->
-                        val selected = choice.key == selectedColorKey
+                    AccentColorChoices.forEach { colorKey ->
+                        val selected = colorKey == selectedColorKey
                         Box(
                             modifier = Modifier
                                 .size(32.dp)
                                 .clip(CircleShape)
-                                .background(choice.color)
+                                .background(colorForKey(colorKey))
                                 .border(
                                     border = BorderStroke(
                                         width = if (selected) 3.dp else 1.dp,
@@ -948,7 +948,7 @@ private fun ItemEditorDialog(
                                     ),
                                     shape = CircleShape
                                 )
-                                .clickable { selectedColorKey = choice.key }
+                                .clickable { selectedColorKey = colorKey }
                         )
                     }
                 }

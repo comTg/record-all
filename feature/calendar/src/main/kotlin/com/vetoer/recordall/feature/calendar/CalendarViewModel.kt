@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.vetoer.recordall.core.data.RecordRepository
+import com.vetoer.recordall.core.data.time.currentDateFlow
 import com.vetoer.recordall.core.model.EventRecord
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -23,10 +24,11 @@ class CalendarViewModel(
     private val recordRepository: RecordRepository
 ) : ViewModel() {
     private val zoneId: ZoneId = ZoneId.systemDefault()
-    private val today: LocalDate = LocalDate.now(zoneId)
+    private val initialToday: LocalDate = LocalDate.now(zoneId)
+    private val todayFlow: Flow<LocalDate> = currentDateFlow(zoneId)
 
-    private val currentMonth = MutableStateFlow(YearMonth.from(today))
-    private val selectedDate = MutableStateFlow<LocalDate?>(today)
+    private val currentMonth = MutableStateFlow(YearMonth.from(initialToday))
+    private val selectedDate = MutableStateFlow<LocalDate?>(initialToday)
     private val filterItemId = MutableStateFlow<String?>(null)
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -37,12 +39,14 @@ class CalendarViewModel(
     }
 
     val uiState: StateFlow<CalendarUiState> = combine(
-        currentMonth,
+        combine(currentMonth, todayFlow) { month, today -> MonthToday(month, today) },
         selectedDate,
         filterItemId,
         monthEvents,
-        recordRepository.observeItemOverviews(today = today, zoneId = zoneId)
-    ) { month, selected, filterId, events, overviews ->
+        recordRepository.observeItemOverviews(today = initialToday, zoneId = zoneId)
+    ) { monthToday, selected, filterId, events, overviews ->
+        val month = monthToday.month
+        val today = monthToday.today
         val itemById = overviews.associate { it.item.id.value to it.item }
         val eventUis = events
             .filter { filterId == null || it.itemId.value == filterId }
@@ -72,10 +76,10 @@ class CalendarViewModel(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = CalendarUiState(
-            month = YearMonth.from(today),
-            monthLabel = "${today.year}年${today.monthValue}月",
-            selectedDate = today,
-            today = today
+            month = YearMonth.from(initialToday),
+            monthLabel = "${initialToday.year}年${initialToday.monthValue}月",
+            selectedDate = initialToday,
+            today = initialToday
         )
     )
 
@@ -106,6 +110,11 @@ class CalendarViewModel(
         }
     }
 }
+
+private data class MonthToday(
+    val month: YearMonth,
+    val today: LocalDate
+)
 
 private fun buildWeeks(
     month: YearMonth,
