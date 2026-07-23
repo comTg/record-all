@@ -1,6 +1,5 @@
 package com.vetoer.recordall.feature.records
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -76,6 +75,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.vetoer.recordall.core.data.NoteRepository
 import com.vetoer.recordall.core.data.RecordRepository
 import com.vetoer.recordall.core.ui.component.ItemOverviewRow
@@ -102,6 +106,13 @@ private sealed interface EventEditorTarget {
     data class Edit(val item: RecordItemUi, val event: EventRecordUi) : EventEditorTarget
 }
 
+private object RecordsRoutes {
+    const val LIST = "list"
+    const val ARCHIVED = "archived"
+    const val DETAIL = "detail"
+    const val ARG_ITEM_ID = "itemId"
+}
+
 @Composable
 fun RecordsRoute(
     recordRepository: RecordRepository,
@@ -116,8 +127,7 @@ fun RecordsRoute(
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    var selectedItemId by remember { mutableStateOf<String?>(null) }
-    var showArchived by remember { mutableStateOf(false) }
+    val navController = rememberNavController()
     var itemEditorTarget by remember { mutableStateOf<ItemEditorTarget?>(null) }
     var showQuickRecordDialog by remember { mutableStateOf(false) }
     var eventEditorTarget by remember { mutableStateOf<EventEditorTarget?>(null) }
@@ -131,66 +141,74 @@ fun RecordsRoute(
         }
     }
 
-    val selectedItem = selectedItemId?.let { id ->
-        uiState.items.firstOrNull { it.id == id }
-            ?: archivedItems.firstOrNull { it.id == id }
-    }
-    val selectedIsArchived = selectedItemId?.let { id -> archivedItems.any { it.id == id } } ?: false
-
-    when {
-        selectedItem != null -> {
-            val detail by remember(selectedItem.id) {
-                viewModel.observeItemDetail(selectedItem.id)
-            }.collectAsStateWithLifecycle(initialValue = RecordDetailUi())
-
-            RecordDetailScreen(
-                item = selectedItem,
-                detail = detail,
-                isArchived = selectedIsArchived,
-                snackbarHostState = snackbarHostState,
-                onBack = { selectedItemId = null },
-                onRecordItem = { eventEditorTarget = EventEditorTarget.Add(selectedItem) },
-                onEditItem = { itemEditorTarget = ItemEditorTarget.Edit(selectedItem) },
-                onToggleArchive = {
-                    viewModel.setItemArchived(selectedItem.id, archived = !selectedIsArchived)
-                    val message = if (selectedIsArchived) "已取消归档 ${selectedItem.name}" else "已归档 ${selectedItem.name}"
-                    selectedItemId = null
-                    scope.launch { snackbarHostState.showSnackbar(message) }
-                },
-                onEditEvent = { event -> eventEditorTarget = EventEditorTarget.Edit(selectedItem, event) },
-                onDeleteEvent = { event -> eventPendingDelete = event },
-                modifier = modifier
-            )
-        }
-
-        showArchived -> {
-            ArchivedScreen(
-                items = archivedItems,
-                snackbarHostState = snackbarHostState,
-                onBack = { showArchived = false },
-                onOpenItem = { selectedItemId = it },
-                modifier = modifier
-            )
-        }
-
-        else -> {
+    NavHost(
+        navController = navController,
+        startDestination = RecordsRoutes.LIST,
+        modifier = modifier
+    ) {
+        composable(RecordsRoutes.LIST) {
             RecordsScreen(
                 uiState = uiState,
                 archivedCount = archivedItems.size,
                 snackbarHostState = snackbarHostState,
                 onAddItem = { itemEditorTarget = ItemEditorTarget.Add },
                 onQuickRecordRequested = { showQuickRecordDialog = true },
-                onOpenItem = { selectedItemId = it },
-                onOpenArchived = { showArchived = true },
+                onOpenItem = { id -> navController.navigate("${RecordsRoutes.DETAIL}/$id") },
+                onOpenArchived = { navController.navigate(RecordsRoutes.ARCHIVED) },
                 onSortModeChange = viewModel::setSortMode,
                 onRecordItem = { item ->
                     viewModel.recordItem(item.id)
                     showRecordFeedback(item)
                 },
                 onDeleteItem = { item -> itemPendingDelete = item },
-                itemDeleteResetRequest = itemDeleteResetRequest,
-                modifier = modifier
+                itemDeleteResetRequest = itemDeleteResetRequest
             )
+        }
+
+        composable(RecordsRoutes.ARCHIVED) {
+            ArchivedScreen(
+                items = archivedItems,
+                snackbarHostState = snackbarHostState,
+                onBack = { navController.popBackStack() },
+                onOpenItem = { id -> navController.navigate("${RecordsRoutes.DETAIL}/$id") }
+            )
+        }
+
+        composable(
+            route = "${RecordsRoutes.DETAIL}/{${RecordsRoutes.ARG_ITEM_ID}}",
+            arguments = listOf(navArgument(RecordsRoutes.ARG_ITEM_ID) { type = NavType.StringType })
+        ) { backStackEntry ->
+            val itemId = backStackEntry.arguments?.getString(RecordsRoutes.ARG_ITEM_ID)
+            val selectedItem = itemId?.let { id ->
+                uiState.items.firstOrNull { it.id == id }
+                    ?: archivedItems.firstOrNull { it.id == id }
+            }
+            if (selectedItem == null) {
+                LaunchedEffect(itemId) { navController.popBackStack() }
+            } else {
+                val selectedIsArchived = archivedItems.any { it.id == selectedItem.id }
+                val detail by remember(selectedItem.id) {
+                    viewModel.observeItemDetail(selectedItem.id)
+                }.collectAsStateWithLifecycle(initialValue = RecordDetailUi())
+
+                RecordDetailScreen(
+                    item = selectedItem,
+                    detail = detail,
+                    isArchived = selectedIsArchived,
+                    snackbarHostState = snackbarHostState,
+                    onBack = { navController.popBackStack() },
+                    onRecordItem = { eventEditorTarget = EventEditorTarget.Add(selectedItem) },
+                    onEditItem = { itemEditorTarget = ItemEditorTarget.Edit(selectedItem) },
+                    onToggleArchive = {
+                        viewModel.setItemArchived(selectedItem.id, archived = !selectedIsArchived)
+                        val message = if (selectedIsArchived) "已取消归档 ${selectedItem.name}" else "已归档 ${selectedItem.name}"
+                        navController.popBackStack()
+                        scope.launch { snackbarHostState.showSnackbar(message) }
+                    },
+                    onEditEvent = { event -> eventEditorTarget = EventEditorTarget.Edit(selectedItem, event) },
+                    onDeleteEvent = { event -> eventPendingDelete = event }
+                )
+            }
         }
     }
 
@@ -493,8 +511,6 @@ private fun RecordDetailScreen(
     val events = detail.events
     val averageInterval = detail.averageIntervalDays
     val longestInterval = detail.longestIntervalDays
-
-    BackHandler(onBack = onBack)
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
