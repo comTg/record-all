@@ -16,6 +16,8 @@
 - [技术选型 ADR](adr/0001-android-stack.md)
 - [Superpowers 设计规格](superpowers/specs/2026-06-08-record-all-design.md)
 - [UI 设计规格](superpowers/specs/2026-06-08-record-all-ui-design.md)
+- [用车模块设计方案](superpowers/specs/2026-10-13-vehicle-module-design.md)
+- [用车模块 HTML 原型](prototypes/vehicle-module-mock.html)
 
 ## 当前确认的关键决策
 
@@ -26,3 +28,4 @@
 - 数据策略采用本地优先，预留云同步能力。
 - 统计第一版包含基础统计和可视化。
 - 提醒第一版支持“超过 N 天未记录时提醒”。
+- 用车模块（纯电）以记录首页卡片为入口，不新增底部 Tab；数据库 v2 新增 `vehicles`、`charge_records` 两张表，不改旧表。

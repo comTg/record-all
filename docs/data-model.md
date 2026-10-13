@@ -93,6 +93,45 @@
 
 主题、排序偏好、首次启动状态等轻量设置放在 DataStore；需要查询关系的数据放在 Room。
 
+### 2.5 Vehicle（`vehicles`，v2 新增）
+
+用车模块的车辆档案。P1 只显示一辆：最早创建的未归档车辆。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| id | UUID/String | 稳定主键 |
+| name | String | 车辆名称 |
+| batteryCapacityKwh | Double? | 电池标称容量，用于把电量% 换算成 kWh |
+| archivedAt | Instant? | 归档时间；归档后首页卡片消失，数据保留 |
+| createdAt / updatedAt / deletedAt / version / syncState | — | 同上 |
+
+### 2.6 ChargeRecord（`charge_records`，v2 新增）
+
+一次充电。用车模块只有这一种录入动作，里程、电耗、费用都由它派生。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| id | UUID/String | 稳定主键 |
+| vehicleId | UUID/String | 所属车辆，外键 `vehicles.id` |
+| occurredAt | Instant | 充电时间 |
+| timeZoneId | String | 记录时区，用于月份归属 |
+| odometerKm | Double | 表显总里程 |
+| socBefore | Int | 充电前电量 %，0~100 |
+| socAfter | Int | 充电后电量 %，0~100，大于 socBefore |
+| costCents | Long | 本次总金额，单位分，≥ 0 |
+| chargeType | ChargeType | 充电方式 |
+| missedPrevious | Boolean | 上次充电漏记：本区间里程照算，不计电耗 |
+| location | String? | 地点或运营商 |
+| note | String? | 备注 |
+| createdAt / updatedAt / deletedAt / version / syncState | — | 同上 |
+
+索引：`(vehicle_id, occurred_at)`。删除车辆时软删除车辆和它的全部充电记录。
+
+约定：
+
+- 金额用整数「分」存储，避免浮点累加误差；电量% 用整数，和车机显示一致。
+- 不复用 `EventRecord`：数值字段需要聚合、校验和排序，放进 JSON 扩展列既难查询也没有类型安全。
+
 ## 3. 枚举
 
 ### 3.1 SyncState
@@ -107,6 +146,15 @@
 - `CONFLICT`：未来冲突处理预留。
 
 第一版可以统一写入 `LOCAL_ONLY`，但数据结构不要阻碍后续升级。
+
+### 3.2 ChargeType
+
+- `HOME`：家充。
+- `PUBLIC_AC`：公共慢充。
+- `PUBLIC_DC`：公共快充。
+- `OTHER`：其他。
+
+数据库存枚举名字符串；读到未知值时按 `OTHER` 处理。
 
 ## 4. 查询模型
 
@@ -155,6 +203,18 @@
 
 统计逻辑应放在 domain/usecase 或 data 层的专用 calculator 中，便于单元测试。
 
+### 4.5 用车统计
+
+用车的区间和统计都是派生数据，不落库，每次从该车全部充电记录计算（单车一年约 100~200 条）：
+
+- 相邻两次充电之间是一个区间，归属到后一次充电所在的月份（按记录自身时区）。
+- 区间里程 = 本次表显里程 − 上次表显里程；区间用电 = 上次充后% − 本次充前%。
+- 电耗、续航、每公里成本只用有效区间汇总；漏记、异常区间的里程照算，但不计电耗。
+- 充电次数、费用、充入电量按充电日期（账单口径）汇总。
+- 改了电池容量，历史 kWh 数值自动按新值重算。
+
+计算在 `core:domain` 的 `ChargeSegmentCalculator`、`VehicleStatsCalculator` 中完成，口径见[用车模块设计方案 §3](superpowers/specs/2026-10-13-vehicle-module-design.md#3-核心概念与计算口径)。
+
 ## 5. 未来同步设计
 
 第一版只实现本地数据源，但 Repository 接口按本地 + 远程双数据源预留：
@@ -170,4 +230,13 @@
 - 删除使用墓碑记录，即 `deletedAt`。
 - 第一阶段冲突策略采用 last-write-wins。
 - 重要冲突以后可在 UI 中提示用户手动选择。
+
+## 6. Schema 版本
+
+| 版本 | 变更 | 迁移 |
+| --- | --- | --- |
+| 1 | `trackable_items`、`event_records`、`notes` | — |
+| 2 | 新增 `vehicles`、`charge_records` 和索引 `(vehicle_id, occurred_at)`，不改旧表 | `MIGRATION_1_2` |
+
+演进规则：每次结构变更都提升数据库版本、追加 `Migration`、提交 `core/database/schemas/` 下的新 schema JSON；不启用破坏性迁移。
 

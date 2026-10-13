@@ -52,6 +52,7 @@ fun RecordDialog(
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier,
     confirmEnabled: Boolean = true,
+    subtitle: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val colors = LocalRecordColors.current
@@ -85,15 +86,26 @@ fun RecordDialog(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.Top
                     ) {
-                        Text(
-                            text = title,
-                            color = colors.InkPrimary,
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
+                        Column(
                             modifier = Modifier
                                 .weight(1f)
                                 .padding(end = 16.dp)
-                        )
+                        ) {
+                            Text(
+                                text = title,
+                                color = colors.InkPrimary,
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            subtitle?.let {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = it,
+                                    color = colors.InkSecondary,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
                         DialogCloseButton(onClick = onDismiss)
                     }
 
@@ -156,7 +168,8 @@ fun RecordDialogTextField(
     minLines: Int = 1,
     isError: Boolean = false,
     keyboardOptions: KeyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-    supportingText: @Composable (() -> Unit)? = null
+    supportingText: @Composable (() -> Unit)? = null,
+    suffix: String? = null
 ) {
     val colors = LocalRecordColors.current
 
@@ -177,6 +190,9 @@ fun RecordDialogTextField(
         isError = isError,
         keyboardOptions = keyboardOptions,
         supportingText = supportingText,
+        suffix = suffix?.let {
+            { Text(text = it, color = colors.InkSecondary) }
+        },
         shape = RoundedCornerShape(16.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = colors.InkPrimary,
@@ -272,7 +288,8 @@ fun RecordDialogSwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    leadingContent: (@Composable () -> Unit)? = null
+    leadingContent: (@Composable () -> Unit)? = null,
+    description: String? = null
 ) {
     val colors = LocalRecordColors.current
 
@@ -289,13 +306,21 @@ fun RecordDialogSwitchRow(
                 it()
                 Spacer(modifier = Modifier.width(10.dp))
             }
-            Text(
-                text = label,
-                color = colors.InkPrimary,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f)
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = label,
+                    color = colors.InkPrimary,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                description?.let {
+                    Text(
+                        text = it,
+                        color = colors.InkSecondary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
             Switch(
                 checked = checked,
                 onCheckedChange = onCheckedChange,

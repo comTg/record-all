@@ -42,6 +42,7 @@
 :feature:stats
 :feature:notes
 :feature:settings
+:feature:vehicle
 ```
 
 ## 3. 模块职责
@@ -117,6 +118,23 @@
 - `feature:stats`：统计概览、单事项统计详情。
 - `feature:notes`：笔记列表、笔记编辑。
 - `feature:settings`：设置、导出、关于。
+- `feature:vehicle`：用车总览、充电记录、记一次充电和车辆设置弹层、记录首页的用车卡片。
+
+### 3.11 用车模块的分层
+
+```text
+core:model      Vehicle、ChargeRecord、ChargeType、ChargeRecordDraft
+core:database   VehicleEntity、ChargeRecordEntity、VehicleDao（独立 DAO）、MIGRATION_1_2
+core:domain     vehicle/ChargeSegmentCalculator   区间与电耗
+                vehicle/VehicleStatsCalculator    周期指标、月度序列、充电构成
+                vehicle/ChargeRecordValidator     录入校验与实时预览
+core:data       VehicleRepository、OfflineFirstVehicleRepository
+core:ui         MetricTile、SectionCard、MonthlyBarChart（统计页和用车页共用）
+feature:vehicle VehicleHomeScreen、ChargeRecordsScreen、ChargeEditorDialog、VehicleEditorDialog、VehicleSummaryCard
+```
+
+- 计算全部是纯函数：输入充电记录和电池容量，输出区间和统计；内部统一用「电量% 和 km」计算，kWh 只在最后换算。
+- ViewModel 只组合 Flow 和格式化，校验文案在 feature 层，不写进 domain。
 
 ## 4. 依赖方向
 
@@ -144,6 +162,7 @@ app -> core:*
 
 - UI 不直接访问 DAO。
 - feature 模块不直接依赖 Room Entity。
+- feature 模块之间不互相依赖：需要组合时由 `app` 通过插槽拼装，例如 `RecordsRoute` 的 `header` 插槽放入 `feature:vehicle` 的用车卡片，保存反馈通过回调交给记录页的 snackbar。
 - domain 不依赖 Android UI 和数据库实现。
 - sync 只暴露接口和状态，不把具体云厂商泄漏到业务层。
 
@@ -211,6 +230,8 @@ UI 状态统一表达：
 
 这样可以对统计公式做纯 JVM 单元测试。
 
+用车统计同样放在 `core:domain`：`ChargeSegmentCalculator` 把充电记录切成区间并判定状态，`VehicleStatsCalculator` 汇总周期指标、月度序列和充电构成，`ChargeRecordValidator` 负责录入校验。异常阈值写成常量，测试数据取自方案附录 A。
+
 ## 9. 导航
 
 底部导航：
@@ -220,6 +241,19 @@ UI 状态统一表达：
 - Stats。
 - Notes。
 - Settings。
+
+「记录」Tab 是嵌套导航图，用车页面挂在它下面，底部导航保持「记录」高亮：
+
+```text
+records_graph
+├── records            # 记录首页
+├── vehicle            # 用车总览
+└── vehicle/records    # 充电记录列表
+```
+
+- 根 `TopAppBar` 按路由显示标题；非 Tab 页显示返回箭头，用车总览右上角是车辆设置入口。
+- 在「记录」Tab 内再点「记录」回到记录首页。
+- 充电录入和车辆编辑用弹层（`RecordDialog`），不单独占路由。
 
 内部页面：
 
@@ -235,8 +269,8 @@ UI 状态统一表达：
 
 第一版至少预留导出入口。推荐实现：
 
-- JSON 导出：完整保留数据结构。
-- CSV 导出：方便查看事件记录。
+- JSON 导出：完整保留数据结构。`version: 2` 起包含 `vehicles`、`chargeRecords`。
+- CSV 导出：方便查看事件记录；用车另有充电记录 CSV，区间里程、用电和电耗在导出时计算。
 
 导入和自动备份可以放到后续版本。
 

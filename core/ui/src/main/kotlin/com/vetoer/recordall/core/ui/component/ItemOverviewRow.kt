@@ -45,7 +45,9 @@ fun ItemOverviewRow(
     onQuickRecord: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    showQuickRecord: Boolean = true
+    showQuickRecord: Boolean = true,
+    quickActionLabel: String = "记录",
+    quickActionIcon: ImageVector? = null
 ) {
     Surface(
         modifier = modifier
@@ -122,7 +124,15 @@ fun ItemOverviewRow(
                             .widthIn(min = 64.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp)
                     ) {
-                        Text(text = "记录", style = MaterialTheme.typography.labelMedium)
+                        quickActionIcon?.let {
+                            Icon(
+                                imageVector = it,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                        }
+                        Text(text = quickActionLabel, style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }

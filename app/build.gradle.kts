@@ -64,12 +64,14 @@ android {
 dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:database"))
+    implementation(project(":core:domain"))
     implementation(project(":core:model"))
     implementation(project(":core:ui"))
     implementation(project(":feature:records"))
     implementation(project(":feature:notes"))
     implementation(project(":feature:calendar"))
     implementation(project(":feature:stats"))
+    implementation(project(":feature:vehicle"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.navigation.compose)
@@ -82,4 +84,6 @@ dependencies {
     implementation(libs.compose.material.icons.extended)
     implementation(libs.compose.ui.tooling.preview)
     debugImplementation(libs.compose.ui.tooling)
+    testImplementation(libs.junit)
+    testImplementation(libs.org.json)
 }

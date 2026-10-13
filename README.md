@@ -27,15 +27,17 @@ Record All 是一个本地优先的 Android 个人记录应用，用来快速回
 - 统计模块：全局概览、近 12 个月趋势、星期分布热力、单事项统计。
 - 笔记模块：独立笔记、搜索、置顶、关联事项。
 - 提醒：基于 WorkManager 的“超过 N 天未记录”通知,含 Android 13+ 通知权限流程。
-- 设置：浅色/深色/跟随系统主题、JSON 全量与 CSV 事件导出、关于页。
-- 本地 Room 数据库、Repository(记录/笔记)、本地优先数据流、AppContainer 依赖容器、Room migration 脚手架、sync 边界 no-op 占位。
-- 核心日期、统计、记录与笔记 Repository 行为的 JVM 单元测试。
+- 用车模块(纯电):记录首页用车卡片与快捷「充电」;记一次充电(表显里程、充电前后电量%、金额,实时预览本区间电耗并校验录入);用车总览(本月/今年/全部的里程、百公里电耗、充电费用、每公里成本,月度趋势,充电构成);按月分组的充电记录;设置页车辆管理与充电记录 CSV 导出。
+- 设置：浅色/深色/跟随系统主题、JSON 全量(含用车数据,`version: 2`)与 CSV 事件导出、关于页。
+- 本地 Room 数据库(schema v2,`MIGRATION_1_2` 只新增用车两张表)、Repository(记录/笔记/用车)、本地优先数据流、AppContainer 依赖容器、sync 边界 no-op 占位。
+- 核心日期、统计、用车区间/统计/校验计算、Repository 行为、数据库迁移(JVM 上用 SQLite 实跑)与数据导出的 JVM 单元测试;androidTest 迁移测试需设备运行。
 
 规划中：
 
 - 将事项详情、编辑下沉为独立 navigation 路由,并视规模评估迁移到 Hilt。
 - 笔记关联到具体事件、事件详情页、日历热力图与更丰富的统计图表。
-- 真正的云同步实现(当前仅保留边界)与 Room migration 测试。
+- 真正的云同步实现(当前仅保留边界)。
+- 用车模块 P2:里程快照、桌面快捷方式、日历联动、多车切换、导入历史充电记录。
 - 更完整的无障碍走查与发布签名流程。
 
 ## 技术栈
@@ -68,7 +70,8 @@ Record All 是一个本地优先的 Android 个人记录应用，用来快速回
 │   ├── records/            # 记录首页、事项详情、事件记录 UI
 │   ├── notes/              # 笔记列表与编辑
 │   ├── calendar/           # 月历与当天事件
-│   └── stats/              # 统计概览与图表
+│   ├── stats/              # 统计概览与图表
+│   └── vehicle/            # 用车:充电记录、里程、电耗与花费
 ├── docs/                   # 产品、架构、数据模型、路线图和原型文档
 └── gradle/                 # Gradle wrapper 与版本目录
 ```
@@ -135,6 +138,7 @@ keyPassword=...
 - [实施路线图](docs/implementation-roadmap.md)
 - [开发规范与语言约定](docs/development-guidelines.md)
 - [HTML 移动端原型](docs/prototypes/record-all-mobile-prototype.html)
+- [用车模块设计方案](docs/superpowers/specs/2026-10-13-vehicle-module-design.md)
 
 ## 开发约定
 

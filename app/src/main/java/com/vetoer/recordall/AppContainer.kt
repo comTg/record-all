@@ -4,7 +4,9 @@ import android.content.Context
 import com.vetoer.recordall.core.data.NoteRepository
 import com.vetoer.recordall.core.data.OfflineFirstNoteRepository
 import com.vetoer.recordall.core.data.OfflineFirstRecordRepository
+import com.vetoer.recordall.core.data.OfflineFirstVehicleRepository
 import com.vetoer.recordall.core.data.RecordRepository
+import com.vetoer.recordall.core.data.VehicleRepository
 import com.vetoer.recordall.core.database.RecordAllDatabase
 import com.vetoer.recordall.settings.ThemePreferenceRepository
 
@@ -18,6 +20,7 @@ import com.vetoer.recordall.settings.ThemePreferenceRepository
 interface AppContainer {
     val recordRepository: RecordRepository
     val noteRepository: NoteRepository
+    val vehicleRepository: VehicleRepository
     val themePreferenceRepository: ThemePreferenceRepository
 }
 
@@ -34,6 +37,10 @@ class DefaultAppContainer(context: Context) : AppContainer {
 
     override val noteRepository: NoteRepository by lazy {
         OfflineFirstNoteRepository(database.recordDao())
+    }
+
+    override val vehicleRepository: VehicleRepository by lazy {
+        OfflineFirstVehicleRepository(database.vehicleDao())
     }
 
     override val themePreferenceRepository: ThemePreferenceRepository by lazy {

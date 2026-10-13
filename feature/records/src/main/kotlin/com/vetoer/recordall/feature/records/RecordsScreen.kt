@@ -113,11 +113,18 @@ private object RecordsRoutes {
     const val ARG_ITEM_ID = "itemId"
 }
 
+/**
+ * 记录首页及其内部页面。
+ *
+ * @param header 显示在摘要卡片和搜索框之间的插槽(例如用车卡片),内容需自带与下方的间距;
+ * 参数是把反馈文案显示到记录页 snackbar 的回调。记录模块不需要知道插槽里是什么。
+ */
 @Composable
 fun RecordsRoute(
     recordRepository: RecordRepository,
     noteRepository: NoteRepository,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    header: @Composable (showMessage: (String) -> Unit) -> Unit = {}
 ) {
     val viewModel: RecordsViewModel = viewModel(
         factory = RecordsViewModel.factory(recordRepository, noteRepository)
@@ -161,7 +168,10 @@ fun RecordsRoute(
                     showRecordFeedback(item)
                 },
                 onDeleteItem = { item -> itemPendingDelete = item },
-                itemDeleteResetRequest = itemDeleteResetRequest
+                itemDeleteResetRequest = itemDeleteResetRequest,
+                header = {
+                    header { message -> scope.launch { snackbarHostState.showSnackbar(message) } }
+                }
             )
         }
 
@@ -320,7 +330,8 @@ fun RecordsScreen(
     onRecordItem: (RecordItemUi) -> Unit,
     onDeleteItem: (RecordItemUi) -> Unit,
     itemDeleteResetRequest: Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    header: @Composable () -> Unit = {}
 ) {
     var searchQuery by remember { mutableStateOf("") }
     val filteredItems = uiState.items.filter { item ->
@@ -371,6 +382,7 @@ fun RecordsScreen(
                         )
                     }
                     Spacer(modifier = Modifier.height(12.dp))
+                    header()
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },

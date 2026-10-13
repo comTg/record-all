@@ -145,3 +145,4 @@
 - 2026-07-01 · A1 · `RecordAllRoot` 底部 `NavigationBar` 改用 `LocalRecordColors.current.SurfaceBase`,移除硬编码白色与无用 `Color` 导入。验证:待联网/CI 编译(沙箱无法编译 Android 模块)。
 - 2026-07-01 · A2 · `accentColorForKey` 改为 `@Composable` 读 `LocalRecordColors`;`colorForKey` 委托之;`AccentColorChoices` 收敛为 key 列表,取色器改用 `colorForKey`。验证:待联网/CI 编译。
 - 2026-07-01 · A3 · 新增 `core:data` 的 `currentDateFlow`(按分钟检测跨零点 + distinct),Records/Calendar/Stats 三个 VM 改用之;新增 `CurrentDateFlowTest`。验证:纯逻辑已写测试,但 `core:data` 依赖 `core:database`(KSP)本地无法编译,待联网/CI。
+- 2026-10-13 · C2(部分) · 随用车模块 P1 做了第一次 schema 迁移(v1 → v2),迁移测试骨架已搭好:androidTest `MigrationTest`(`MigrationTestHelper`,schema 已打进测试 APK)和 JVM `Migration1To2Test`(sqlite-jdbc 实跑迁移并比对 `2.json` 结构)。验证:`./gradlew test :core:database:assembleDebugAndroidTest` 通过;androidTest 运行和总览 SQL 的 DAO 测试仍待设备,C2 保持 ⏸。
