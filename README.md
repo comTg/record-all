@@ -29,14 +29,15 @@ Record All 是一个本地优先的 Android 个人记录应用，用来快速回
 - 提醒：基于 WorkManager 的“超过 N 天未记录”通知,含 Android 13+ 通知权限流程。
 - 用车模块(纯电):记录首页用车卡片与快捷「充电」;记一次充电(表显里程、充电前后电量%、金额,实时预览本区间电耗并校验录入);用车总览(本月/今年/全部的里程、百公里电耗、充电费用、每公里成本,月度趋势,充电构成);按月分组的充电记录;设置页车辆管理与充电记录 CSV 导出。
 - 设置：浅色/深色/跟随系统主题、JSON 全量(含用车数据,`version: 2`)与 CSV 事件导出、关于页。
-- 本地 Room 数据库(schema v2,`MIGRATION_1_2` 只新增用车两张表)、Repository(记录/笔记/用车)、本地优先数据流、AppContainer 依赖容器、sync 边界 no-op 占位。
+- WebDAV 云同步:全部数据(含软删除墓碑)以一份 JSON 快照保存在 WebDAV 上,按行 last-write-wins 双向合并;打开/离开 App 时和后台每 6 小时自动同步,也可在设置页手动同步;支持主地址 + 备用地址自动切换(如 Tailscale + 局域网)。
+- 本地 Room 数据库(schema v2,`MIGRATION_1_2` 只新增用车两张表)、Repository(记录/笔记/用车)、本地优先数据流、AppContainer 依赖容器。
 - 核心日期、统计、用车区间/统计/校验计算、Repository 行为、数据库迁移(JVM 上用 SQLite 实跑)与数据导出的 JVM 单元测试;androidTest 迁移测试需设备运行。
 
 规划中：
 
 - 将事项详情、编辑下沉为独立 navigation 路由,并视规模评估迁移到 Hilt。
 - 笔记关联到具体事件、事件详情页、日历热力图与更丰富的统计图表。
-- 真正的云同步实现(当前仅保留边界)。
+- 同步:冲突提示、远端历史备份、清理长期不用的墓碑。
 - 用车模块 P2:里程快照、桌面快捷方式、日历联动、多车切换、导入历史充电记录。
 - 更完整的无障碍走查与发布签名流程。
 
@@ -47,8 +48,9 @@ Record All 是一个本地优先的 Android 个人记录应用，用来快速回
 - 架构：模块化、MVVM、Repository、手写依赖容器(AppContainer)
 - 异步：Kotlin Coroutines、Flow
 - 数据库：Room
-- 偏好：DataStore(主题设置)
-- 后台：WorkManager(提醒检查)
+- 偏好：DataStore(主题、同步设置)
+- 后台：WorkManager(提醒检查、后台同步)
+- 网络：OkHttp(WebDAV 同步)
 - 构建：Gradle Wrapper、Gradle Kotlin DSL、Version Catalog
 - 测试：JUnit、kotlin-test、kotlinx-coroutines-test
 
@@ -65,6 +67,7 @@ Record All 是一个本地优先的 Android 个人记录应用，用来快速回
 │   ├── database/           # Room database、DAO、Entity、schema
 │   ├── data/               # Repository 接口与本地优先实现
 │   ├── domain/             # 业务计算，例如统计间隔
+│   ├── sync/               # 远端存储边界与 WebDAV 客户端
 │   └── ui/                 # 主题、设计 token、通用 Compose 组件
 ├── feature/
 │   ├── records/            # 记录首页、事项详情、事件记录 UI
@@ -128,6 +131,22 @@ keyPassword=...
 ```
 
 真实的 `keystore.properties`、`keystore/`、`*.jks` 和 `*.keystore` 都应保留在本机，不要提交到仓库。更多说明见 [docs/release-build.md](docs/release-build.md)。
+
+## WebDAV 同步默认配置
+
+构建时会读取根目录的 `webdav.properties`，作为 App 里 WebDAV 同步的默认连接信息（App 内修改过设置后以 App 内为准）：
+
+```properties
+serverUrl=http://100.64.0.1:5005
+backupUrl=http://192.168.1.2:5005
+username=...
+password=...
+directory=apps/record-all
+```
+
+- `serverUrl` 连不上时自动改用 `backupUrl`；同步文件保存在 `<服务器>/<directory>/record-all-sync.json`。
+- 文件含密码，已被 `.gitignore` 忽略，参照 `webdav.properties.example` 创建。不创建也可以构建，届时在设置页「云同步」里手动填写。
+- 配置了默认连接时自动同步默认开启，Debug 构建也不再写入演示数据，避免把演示数据同步到云端。
 
 ## 文档
 

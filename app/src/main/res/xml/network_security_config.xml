@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    WebDAV 同步的服务器多是局域网 / Tailscale 上的自建服务(dufs、NAS 等),常用 http。
+    App 没有其他网络请求,明文流量只会发往用户自己配置的同步服务器。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

@@ -98,11 +98,10 @@
 
 ### 3.8 core:sync
 
-- 同步接口和占位实现。
-- 同步状态模型。
-- 后续真实云同步的边界。
-
-第一版不连接云服务，但保留接口和数据结构。
+- 纯 Kotlin/JVM 模块，只负责传输层：`RemoteSyncStore` 接口（读写一份远端快照）和它的 WebDAV 实现。
+- `WebDavClient`：基于 OkHttp 的极简 WebDAV 客户端（GET / PUT / MKCOL / PROPFIND），Basic 认证；配置多个地址时连不上才换下一个，并记住上次连通的地址。
+- `WebDavRemoteStore`：快照文件为 `<服务器>/<目录>/record-all-sync.json`，写入时带 If-Match / If-None-Match，父目录不存在时逐级 MKCOL。
+- 不认识 Room 和业务数据；快照格式、合并规则在 `core:data` 的 `sync` 包里。
 
 ### 3.9 core:notifications
 
@@ -148,7 +147,7 @@ feature:* -> core:data
 
 core:data -> core:model
 core:data -> core:database
-core:data -> core:sync
+core:data -> core:sync（只依赖 RemoteSyncStore 接口）
 
 core:domain -> core:model
 
@@ -187,21 +186,37 @@ UI 状态统一表达：
 - Empty。
 - Error。
 
-## 6. 本地优先同步预留
+## 6. WebDAV 同步
 
-第一版行为：
+Repository 和 UI 不感知同步：所有写入照常进 Room，同步在后台把本地数据库和远端快照双向合并。
 
-- 所有数据写入 Room。
-- Repository 从 Room 返回 Flow。
-- RemoteDataSource 使用 no-op 实现。
-- SyncState 默认 `LOCAL_ONLY`。
+```text
+app        SyncSettingsRepository（DataStore：连接信息、自动同步开关、上次结果）
+           SyncCoordinator（互斥执行、记录结果、测试连接）  SyncWorker（WorkManager）
+core:data  SnapshotSyncManager   读远端 → 合并并写回本地 → 需要时上传，冲突重试
+           sync/SyncMerger       按行 last-write-wins 合并（纯函数）
+           sync/SyncSnapshotCodec 快照 JSON 格式
+           sync/RoomSyncLocalStore 在一个事务里读本地全部行、合并、Upsert 回写
+core:database SyncDao            读全部行（含墓碑）+ @Upsert
+core:sync  RemoteSyncStore / WebDavRemoteStore / WebDavClient
+```
 
-预留能力：
+一次同步：
 
-- 后续可以替换 RemoteDataSource 为真实 API。
-- 可以增加账号模块，不改 feature UI 的核心调用方式。
-- 可以使用 WorkManager 增加后台同步。
-- 可以通过 `updatedAt/version/deletedAt` 支持基本冲突处理。
+1. GET 远端快照（不存在视为空；文件损坏时用本地数据重建；`schemaVersion` 比本机新则停止，不覆盖）。
+2. 在一个 Room 事务里读出本地全部行，与远端按 id 合并：取 `updatedAt` 较新者，相同再比 `version`，仍相同按内容字符串比较，保证各设备选出同一个赢家；远端较新的行 Upsert 回本地并标记 `SYNCED`。放在事务里，用户在同步过程中的修改不会被覆盖。
+3. 合并结果与远端不同才 PUT 上传；服务端返回 412（被其他设备抢先写入）时重新读取合并，最多 3 次。
+
+设计取舍：
+
+- 整份快照而不是增量日志：个人数据量小（几千行以内），实现和排错都简单，远端文件也能直接看懂。
+- 合并只取并集、从不丢行，删除靠 `deletedAt` 墓碑传播。即使服务端不支持条件写入（如 dufs 会忽略 If-Match）、偶尔被并发覆盖，被覆盖的设备本地仍保留数据，下一次同步会把它补回去。
+- 外键保护：远端行引用了两边都不存在的父行时丢弃该子行（笔记则清空关联），避免写回本地时违反约束。
+- 依赖设备时钟做 last-write-wins，设备间时钟偏差可能让较早的修改胜出；个人使用场景可接受。
+
+触发时机：打开 App（`onStart`）、离开 App（`onStop`，不含旋转屏幕）时安排一次有网络约束的一次性任务；开启自动同步时另有每 6 小时的定时任务；设置页可手动「立即同步」，保存连接设置后也会立即同步。
+
+默认连接信息在构建时从根目录 `webdav.properties`（不入库）写入 `BuildConfig`；App 内保存过设置后以 DataStore 为准。服务器多为局域网 / Tailscale 上的 http 服务，`network_security_config` 允许明文流量。
 
 ## 7. 提醒架构
 

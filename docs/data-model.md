@@ -136,8 +136,6 @@
 
 ### 3.1 SyncState
 
-第一版不做真实云同步，但保留状态：
-
 - `LOCAL_ONLY`：仅本地存在。
 - `PENDING_CREATE`：待上传创建。
 - `PENDING_UPDATE`：待上传更新。
@@ -145,7 +143,7 @@
 - `SYNCED`：已同步。
 - `CONFLICT`：未来冲突处理预留。
 
-第一版可以统一写入 `LOCAL_ONLY`，但数据结构不要阻碍后续升级。
+本地写入时由 Repository 写入 `LOCAL_ONLY` / `PENDING_*`；WebDAV 同步从远端拉下来的行写为 `SYNCED`。同步合并不依赖这个字段（每次都对整表做按行比较），它只是本机状态，不写入远端快照。
 
 ### 3.2 ChargeType
 
@@ -215,21 +213,24 @@
 
 计算在 `core:domain` 的 `ChargeSegmentCalculator`、`VehicleStatsCalculator` 中完成，口径见[用车模块设计方案 §3](superpowers/specs/2026-10-13-vehicle-module-design.md#3-核心概念与计算口径)。
 
-## 5. 未来同步设计
+## 5. 同步（WebDAV 快照）
 
-第一版只实现本地数据源，但 Repository 接口按本地 + 远程双数据源预留：
+同步依赖上面每张表都有的字段：
 
-- `LocalRecordDataSource`
-- `RemoteRecordDataSource`
-- `RecordRepository`
+- 客户端生成 UUID 作为主键，多设备新增不会撞 id。
+- 每次修改都更新 `updatedAt` 并递增 `version`，合并时同一 id 取较新的一行（last-write-wins）。
+- 删除是墓碑记录（`deletedAt`），和普通修改一样参与合并，所以删除也会同步到其他设备。
 
-未来同步策略建议：
+远端快照 `record-all-sync.json`：
 
-- 客户端生成 UUID，避免服务端分配 ID 导致迁移困难。
-- 每条记录维护 `updatedAt` 和 `version`。
-- 删除使用墓碑记录，即 `deletedAt`。
-- 第一阶段冲突策略采用 last-write-wins。
-- 重要冲突以后可在 UI 中提示用户手动选择。
+| 字段 | 说明 |
+| --- | --- |
+| format | 固定为 `record-all-sync` |
+| schemaVersion | 快照格式版本，当前为 1；新增表或字段时提升，旧版 App 读到更高版本会停止同步而不是覆盖 |
+| generatedAt | 生成时间 |
+| trackableItems / eventRecords / notes / vehicles / chargeRecords | 各表全部行（含墓碑），字段同上，时间为 ISO-8601 字符串，按 id 排序，不含 `syncState` |
+
+合并流程和取舍见[技术架构 §6](technical-architecture.md#6-webdav-同步)。重要冲突的手动选择留待以后。
 
 ## 6. Schema 版本
 

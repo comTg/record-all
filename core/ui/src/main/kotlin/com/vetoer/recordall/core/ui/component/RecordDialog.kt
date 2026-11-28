@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -169,13 +170,17 @@ fun RecordDialogTextField(
     isError: Boolean = false,
     keyboardOptions: KeyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
     supportingText: @Composable (() -> Unit)? = null,
-    suffix: String? = null
+    suffix: String? = null,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    trailingIcon: (@Composable () -> Unit)? = null
 ) {
     val colors = LocalRecordColors.current
 
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
+        visualTransformation = visualTransformation,
+        trailingIcon = trailingIcon,
         label = {
             Text(
                 text = label,

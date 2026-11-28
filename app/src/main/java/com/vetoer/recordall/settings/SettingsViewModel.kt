@@ -8,8 +8,16 @@ import com.vetoer.recordall.core.data.RecordRepository
 import com.vetoer.recordall.core.data.VehicleRepository
 import com.vetoer.recordall.core.model.EntityId
 import com.vetoer.recordall.core.model.Vehicle
+import com.vetoer.recordall.sync.SyncConnection
+import com.vetoer.recordall.sync.SyncCoordinator
+import com.vetoer.recordall.sync.SyncStatus
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
@@ -22,7 +30,8 @@ class SettingsViewModel(
     private val themePreferenceRepository: ThemePreferenceRepository,
     private val recordRepository: RecordRepository,
     private val noteRepository: NoteRepository,
-    private val vehicleRepository: VehicleRepository
+    private val vehicleRepository: VehicleRepository,
+    private val syncCoordinator: SyncCoordinator
 ) : ViewModel() {
     private val zoneId: ZoneId = ZoneId.systemDefault()
 
@@ -48,6 +57,68 @@ class SettingsViewModel(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = emptyList()
     )
+
+    val sync: StateFlow<SyncUiState> = combine(
+        syncCoordinator.settings,
+        syncCoordinator.running
+    ) { settings, running ->
+        SyncUiState(
+            autoSync = settings.autoSync,
+            connection = settings.connection,
+            status = settings.status,
+            running = running
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = syncCoordinator.initialSettings.let { settings ->
+            SyncUiState(
+                autoSync = settings.autoSync,
+                connection = settings.connection,
+                status = settings.status,
+                running = false
+            )
+        }
+    )
+
+    private val _connectionTest = MutableStateFlow<ConnectionTestState>(ConnectionTestState.Idle)
+    val connectionTest: StateFlow<ConnectionTestState> = _connectionTest.asStateFlow()
+
+    /** 同步完成后的一次性提示,由页面用 snackbar 展示。 */
+    private val _syncMessages = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val syncMessages: SharedFlow<String> = _syncMessages.asSharedFlow()
+
+    fun setAutoSync(enabled: Boolean) {
+        viewModelScope.launch { syncCoordinator.setAutoSync(enabled) }
+    }
+
+    fun syncNow() {
+        viewModelScope.launch {
+            _syncMessages.emit(syncCoordinator.syncNow().message)
+        }
+    }
+
+    fun saveSyncConnection(connection: SyncConnection) {
+        viewModelScope.launch {
+            syncCoordinator.saveConnection(connection)
+            _syncMessages.emit(syncCoordinator.syncNow().message)
+        }
+    }
+
+    fun testSyncConnection(connection: SyncConnection) {
+        viewModelScope.launch {
+            _connectionTest.value = ConnectionTestState.Testing
+            val result = syncCoordinator.testConnection(connection)
+            _connectionTest.value = ConnectionTestState.Done(
+                succeeded = result.isSuccess,
+                message = result.getOrNull() ?: result.exceptionOrNull()?.message ?: "连接失败"
+            )
+        }
+    }
+
+    fun resetConnectionTest() {
+        _connectionTest.value = ConnectionTestState.Idle
+    }
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch {
@@ -111,7 +182,8 @@ class SettingsViewModel(
             themePreferenceRepository: ThemePreferenceRepository,
             recordRepository: RecordRepository,
             noteRepository: NoteRepository,
-            vehicleRepository: VehicleRepository
+            vehicleRepository: VehicleRepository,
+            syncCoordinator: SyncCoordinator
         ): ViewModelProvider.Factory {
             return object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
@@ -120,7 +192,8 @@ class SettingsViewModel(
                         themePreferenceRepository,
                         recordRepository,
                         noteRepository,
-                        vehicleRepository
+                        vehicleRepository,
+                        syncCoordinator
                     ) as T
                 }
             }
@@ -131,4 +204,11 @@ class SettingsViewModel(
 data class VehicleSettingsItem(
     val vehicle: Vehicle,
     val chargeRecordCount: Int
+)
+
+data class SyncUiState(
+    val autoSync: Boolean,
+    val connection: SyncConnection,
+    val status: SyncStatus,
+    val running: Boolean
 )

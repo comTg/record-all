@@ -29,9 +29,27 @@ if (hasReleaseSigningFile && !releaseSigningReady) {
     )
 }
 
+// WebDAV 同步的默认连接信息,来自根目录的 webdav.properties(含密码,不提交到仓库)。
+// 文件不存在时默认值为空,需要在 App 的设置页里手动填写。
+val webDavPropertiesFile = rootProject.file("webdav.properties")
+val webDavProperties = Properties().apply {
+    if (webDavPropertiesFile.isFile) {
+        webDavPropertiesFile.reader(Charsets.UTF_8).use(::load)
+    }
+}
+
+fun webDavBuildConfigValue(name: String): String {
+    val value = webDavProperties.getProperty(name)?.trim().orEmpty()
+    return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+}
+
 android {
     namespace = "com.vetoer.recordall"
     compileSdk = 36
+
+    buildFeatures {
+        buildConfig = true
+    }
 
     signingConfigs {
         if (releaseSigningReady) {
@@ -50,6 +68,12 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+
+        buildConfigField("String", "WEBDAV_SERVER_URL", webDavBuildConfigValue("serverUrl"))
+        buildConfigField("String", "WEBDAV_BACKUP_URL", webDavBuildConfigValue("backupUrl"))
+        buildConfigField("String", "WEBDAV_USERNAME", webDavBuildConfigValue("username"))
+        buildConfigField("String", "WEBDAV_PASSWORD", webDavBuildConfigValue("password"))
+        buildConfigField("String", "WEBDAV_DIRECTORY", webDavBuildConfigValue("directory"))
     }
 
     buildTypes {
@@ -67,6 +91,7 @@ dependencies {
     implementation(project(":core:domain"))
     implementation(project(":core:model"))
     implementation(project(":core:ui"))
+    implementation(project(":core:sync"))
     implementation(project(":feature:records"))
     implementation(project(":feature:notes"))
     implementation(project(":feature:calendar"))

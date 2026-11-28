@@ -49,6 +49,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        // 回到前台时拉取其他设备的改动。
+        (application as RecordAllApplication).container.syncCoordinator.requestBackgroundSync()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // 离开 App 时把本机改动推上去;旋转屏幕等配置变更不算离开。
+        if (!isChangingConfigurations) {
+            (application as RecordAllApplication).container.syncCoordinator.requestBackgroundSync()
+        }
+    }
+
     private fun maybeRequestNotificationPermission() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         val granted = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==

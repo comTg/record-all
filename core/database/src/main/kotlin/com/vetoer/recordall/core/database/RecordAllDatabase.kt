@@ -30,6 +30,8 @@ abstract class RecordAllDatabase : RoomDatabase() {
 
     abstract fun vehicleDao(): VehicleDao
 
+    abstract fun syncDao(): SyncDao
+
     companion object {
         /**
          * v1 → v2:新增用车模块的 `vehicles`、`charge_records` 两张表和索引,不改动已有表。

@@ -1,0 +1,10 @@
+# 复制为 webdav.properties 后填写,构建时会作为 App 里 WebDAV 同步的默认连接信息。
+# webdav.properties 含密码,不要提交到仓库;不创建也可以,在 App 设置页里手动填写即可。
+#
+# serverUrl 连不上时自动改用 backupUrl(例如 Tailscale 地址 + 局域网地址)。
+serverUrl=http://100.64.0.1:5005
+backupUrl=http://192.168.1.2:5005
+username=change-me
+password=change-me
+# 同步文件保存在 <服务器>/<directory>/record-all-sync.json
+directory=apps/record-all

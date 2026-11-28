@@ -22,7 +22,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -32,6 +34,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,18 +42,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vetoer.recordall.AppContainer
+import com.vetoer.recordall.core.ui.component.RecordDialogSwitchRow
 import com.vetoer.recordall.core.ui.theme.LocalRecordColors
 import com.vetoer.recordall.feature.vehicle.VehicleEditorDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 private sealed interface VehicleEditorTarget {
     data object Add : VehicleEditorTarget
@@ -67,18 +74,26 @@ fun SettingsRoute(
             themePreferenceRepository = appContainer.themePreferenceRepository,
             recordRepository = appContainer.recordRepository,
             noteRepository = appContainer.noteRepository,
-            vehicleRepository = appContainer.vehicleRepository
+            vehicleRepository = appContainer.vehicleRepository,
+            syncCoordinator = appContainer.syncCoordinator
         )
     )
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val vehicles by viewModel.vehicles.collectAsStateWithLifecycle()
+    val sync by viewModel.sync.collectAsStateWithLifecycle()
+    val connectionTest by viewModel.connectionTest.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var vehicleEditorTarget by remember { mutableStateOf<VehicleEditorTarget?>(null) }
+    var editingSyncConnection by remember { mutableStateOf(false) }
 
     fun showMessage(message: String) {
         scope.launch { snackbarHostState.showSnackbar(message) }
+    }
+
+    LaunchedEffect(viewModel) {
+        viewModel.syncMessages.collect { message -> snackbarHostState.showSnackbar(message) }
     }
 
     val versionName = remember {
@@ -135,15 +150,35 @@ fun SettingsRoute(
         themeMode = themeMode,
         versionName = versionName,
         vehicles = vehicles,
+        sync = sync,
         snackbarHostState = snackbarHostState,
         onThemeModeChange = viewModel::setThemeMode,
         onAddVehicle = { vehicleEditorTarget = VehicleEditorTarget.Add },
         onEditVehicle = { item -> vehicleEditorTarget = VehicleEditorTarget.Edit(item) },
+        onAutoSyncChange = viewModel::setAutoSync,
+        onSyncNow = viewModel::syncNow,
+        onEditSyncConnection = {
+            viewModel.resetConnectionTest()
+            editingSyncConnection = true
+        },
         onExportJson = { jsonLauncher.launch("record-all-backup.json") },
         onExportCsv = { csvLauncher.launch("record-all-events.csv") },
         onExportChargeCsv = { chargeCsvLauncher.launch("record-all-charges.csv") },
         modifier = modifier
     )
+
+    if (editingSyncConnection) {
+        SyncConnectionDialog(
+            initial = sync.connection,
+            testState = connectionTest,
+            onTest = viewModel::testSyncConnection,
+            onDismiss = { editingSyncConnection = false },
+            onSave = { connection ->
+                editingSyncConnection = false
+                viewModel.saveSyncConnection(connection)
+            }
+        )
+    }
 
     vehicleEditorTarget?.let { target ->
         val editing = (target as? VehicleEditorTarget.Edit)?.item
@@ -185,10 +220,14 @@ fun SettingsScreen(
     themeMode: ThemeMode,
     versionName: String,
     vehicles: List<VehicleSettingsItem>,
+    sync: SyncUiState,
     snackbarHostState: SnackbarHostState,
     onThemeModeChange: (ThemeMode) -> Unit,
     onAddVehicle: () -> Unit,
     onEditVehicle: (VehicleSettingsItem) -> Unit,
+    onAutoSyncChange: (Boolean) -> Unit,
+    onSyncNow: () -> Unit,
+    onEditSyncConnection: () -> Unit,
     onExportJson: () -> Unit,
     onExportCsv: () -> Unit,
     onExportChargeCsv: () -> Unit,
@@ -264,9 +303,20 @@ fun SettingsScreen(
             }
 
             item {
+                SettingsSection(title = "云同步") {
+                    SyncSettingsContent(
+                        sync = sync,
+                        onAutoSyncChange = onAutoSyncChange,
+                        onSyncNow = onSyncNow,
+                        onEditConnection = onEditSyncConnection
+                    )
+                }
+            }
+
+            item {
                 SettingsSection(title = "数据导出") {
                     Text(
-                        text = "导出全部数据用于备份。导出仅在本地完成,不会上传到任何服务器。",
+                        text = "导出全部数据为本地文件，导出过程不经过网络。",
                         color = LocalRecordColors.current.InkSecondary,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -316,6 +366,117 @@ fun SettingsScreen(
         }
     }
 }
+
+@Composable
+private fun SyncSettingsContent(
+    sync: SyncUiState,
+    onAutoSyncChange: (Boolean) -> Unit,
+    onSyncNow: () -> Unit,
+    onEditConnection: () -> Unit
+) {
+    val colors = LocalRecordColors.current
+    val connection = sync.connection
+    val status = sync.status
+
+    Text(
+        text = "通过 WebDAV 在多台设备间同步全部记录，云端同时是一份完整备份。",
+        color = colors.InkSecondary,
+        style = MaterialTheme.typography.bodySmall
+    )
+    Spacer(modifier = Modifier.height(12.dp))
+    RecordDialogSwitchRow(
+        label = "自动同步",
+        checked = sync.autoSync,
+        onCheckedChange = onAutoSyncChange,
+        description = "打开和离开 App 时同步，后台每 6 小时同步一次"
+    )
+    Spacer(modifier = Modifier.height(8.dp))
+
+    if (connection.isConfigured) {
+        SyncInfoRow(label = "服务器", value = connection.serverUrl)
+        if (connection.backupUrl.isNotBlank()) {
+            SyncInfoRow(label = "备用地址", value = connection.backupUrl)
+        }
+        SyncInfoRow(label = "账号", value = connection.username.ifBlank { "匿名" })
+        SyncInfoRow(label = "目录", value = "/" + connection.directory)
+    } else {
+        SyncInfoRow(label = "服务器", value = "未配置")
+    }
+
+    val (statusText, statusFailed) = when {
+        sync.running -> "正在同步…" to false
+        status.lastAttemptAt == null -> "尚未同步" to false
+        status.lastSucceeded == true ->
+            "${SyncTimeFormatter.format(status.lastAttemptAt)} · ${status.lastMessage.orEmpty()}" to false
+        else -> buildString {
+            append(SyncTimeFormatter.format(status.lastAttemptAt))
+            append(" 失败：")
+            append(status.lastMessage.orEmpty())
+            status.lastSuccessAt?.let { append("（上次成功 ${SyncTimeFormatter.format(it)}）") }
+        } to true
+    }
+    SyncInfoRow(
+        label = "上次同步",
+        value = statusText,
+        valueColor = if (statusFailed) colors.AccentCoral else colors.InkPrimary
+    )
+
+    Spacer(modifier = Modifier.height(12.dp))
+    Button(
+        onClick = onSyncNow,
+        enabled = connection.isConfigured && !sync.running,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        if (sync.running) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(16.dp),
+                strokeWidth = 2.dp,
+                color = LocalContentColor.current
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(text = "同步中")
+        } else {
+            Text(text = "立即同步")
+        }
+    }
+    Spacer(modifier = Modifier.height(8.dp))
+    OutlinedButton(
+        onClick = onEditConnection,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(text = if (connection.isConfigured) "连接设置" else "配置 WebDAV")
+    }
+}
+
+@Composable
+private fun SyncInfoRow(
+    label: String,
+    value: String,
+    valueColor: Color = LocalRecordColors.current.InkPrimary
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(
+            text = label,
+            color = LocalRecordColors.current.InkSecondary,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.width(72.dp)
+        )
+        Text(
+            text = value,
+            color = valueColor,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+private val SyncTimeFormatter: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("M月d日 HH:mm").withZone(ZoneId.systemDefault())
 
 @Composable
 private fun VehicleSettingsRow(
