@@ -7,7 +7,6 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.vetoer.recordall.BuildConfig
 import com.vetoer.recordall.core.sync.WebDavConfig
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -37,13 +36,13 @@ data class SyncConnection(
     companion object {
         const val DEFAULT_DIRECTORY = "record-all"
 
-        /** 构建时从 webdav.properties 写入的默认连接信息;没有该文件时为空。 */
-        val BuildDefault = SyncConnection(
-            serverUrl = BuildConfig.WEBDAV_SERVER_URL,
-            backupUrl = BuildConfig.WEBDAV_BACKUP_URL,
-            username = BuildConfig.WEBDAV_USERNAME,
-            password = BuildConfig.WEBDAV_PASSWORD,
-            directory = BuildConfig.WEBDAV_DIRECTORY.ifBlank { DEFAULT_DIRECTORY }
+        /** 未配置时的连接信息:全部为空,需要在设置页「云同步」里填写。 */
+        val Empty = SyncConnection(
+            serverUrl = "",
+            backupUrl = "",
+            username = "",
+            password = "",
+            directory = DEFAULT_DIRECTORY
         )
     }
 }
@@ -66,15 +65,15 @@ data class SyncSettings(
 private val Context.syncDataStore by preferencesDataStore(name = "sync_settings")
 
 /**
- * 同步设置。未保存过时使用 [defaults](构建时的默认连接信息),
- * 有默认连接信息时自动同步默认开启。
+ * 同步设置。未保存过连接信息时使用 [defaults](默认为空)。
+ * 自动同步默认开启,但只有填好连接信息后才会真正同步。
  */
 class SyncSettingsRepository(
     private val context: Context,
-    private val defaults: SyncConnection = SyncConnection.BuildDefault
+    private val defaults: SyncConnection = SyncConnection.Empty
 ) {
     val initialSettings: SyncSettings = SyncSettings(
-        autoSync = defaults.isConfigured,
+        autoSync = true,
         connection = defaults,
         status = SyncStatus()
     )

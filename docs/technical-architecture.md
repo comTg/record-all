@@ -216,7 +216,7 @@ core:sync  RemoteSyncStore / WebDavRemoteStore / WebDavClient
 
 触发时机：打开 App（`onStart`）、离开 App（`onStop`，不含旋转屏幕）时安排一次有网络约束的一次性任务；开启自动同步时另有每 6 小时的定时任务；设置页可手动「立即同步」，保存连接设置后也会立即同步。
 
-默认连接信息在构建时从根目录 `webdav.properties`（不入库）写入 `BuildConfig`；App 内保存过设置后以 DataStore 为准。服务器多为局域网 / Tailscale 上的 http 服务，`network_security_config` 允许明文流量。
+连接信息只在设置页填写并保存在 DataStore，不在构建时写入 APK。服务器多为局域网 / Tailscale 上的 http 服务，`network_security_config` 允许明文流量。
 
 ## 7. 提醒架构
 

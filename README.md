@@ -132,21 +132,13 @@ keyPassword=...
 
 真实的 `keystore.properties`、`keystore/`、`*.jks` 和 `*.keystore` 都应保留在本机，不要提交到仓库。更多说明见 [docs/release-build.md](docs/release-build.md)。
 
-## WebDAV 同步默认配置
+## WebDAV 同步
 
-构建时会读取根目录的 `webdav.properties`，作为 App 里 WebDAV 同步的默认连接信息（App 内修改过设置后以 App 内为准）：
-
-```properties
-serverUrl=http://100.64.0.1:5005
-backupUrl=http://192.168.1.2:5005
-username=...
-password=...
-directory=apps/record-all
-```
+连接信息只在 App 的设置页「云同步」里填写，保存在本机 DataStore，不会打进 APK。
 
 - `serverUrl` 连不上时自动改用 `backupUrl`；同步文件保存在 `<服务器>/<directory>/record-all-sync.json`。
-- 文件含密码，已被 `.gitignore` 忽略，参照 `webdav.properties.example` 创建。不创建也可以构建，届时在设置页「云同步」里手动填写。
-- 配置了默认连接时自动同步默认开启，Debug 构建也不再写入演示数据，避免把演示数据同步到云端。
+- 自动同步默认开启，填好连接信息后生效。
+- Debug 构建在未配置同步时会写入演示数据；如果要连真实的云端数据，建议先配置同步再开始使用，避免把演示数据同步上去。
 
 ## 文档
 
